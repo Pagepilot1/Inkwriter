@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <title>Book Growth Assessment | Inkwriters</title>
+  <meta name="description" content="Request your free Book Growth Assessment. Tell us about your book and we'll show you the highest-leverage way to get more visibility and sales." />
+  <link rel="canonical" href="https://inkwriters.co/contact.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Inkwriters" />
+  <meta property="og:title" content="Book Growth Assessment | Inkwriters" />
+  <meta property="og:description" content="Request your free Book Growth Assessment." />
+  <meta property="og:url" content="https://inkwriters.co/contact.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400..600&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:ital,wght@0,400..700;1,400..700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="site-header" data-ink-header></header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container page-hero__inner">
+        <span class="eyebrow eyebrow--ink">Book Growth Assessment</span>
+        <h1>Let's find where your opportunity is.</h1>
+        <p class="lead">A short, structured assessment. Tell us where your book is today, we'll point you to the highest-leverage place to start, with no obligation.</p>
+      </div>
+    </section>
+
+    <!-- Guided assessment (Feature 1) -->
+    <section class="section">
+      <div class="container container--narrow">
+        <div class="assessment" data-assessment>
+          <div class="assessment__progress"><div class="assessment__progress-bar"></div></div>
+          <div class="assessment__body">
+            <div class="assessment__result" role="region" aria-live="polite">
+              <span class="eyebrow">Your assessment</span>
+              <h3 style="font-size:var(--fs-h2); margin:0.9rem 0 1rem;">Here's what we're seeing.</h3>
+              <p data-result-summary style="color:var(--slate-600); line-height:1.7;"></p>
+              <div class="panel mt-3" style="background:var(--paper);">
+                <p data-result-next style="margin:0; color:var(--ink-800); line-height:1.7;"></p>
+              </div>
+              <div data-result-recs></div>
+              <div class="mt-4" style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+                <a class="btn btn--primary" href="#enquiry">Request My Book Growth Assessment <span class="arrow">↓</span></a>
+                <button type="button" class="btn btn--ghost" data-assessment-reset>Start again</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="form-note text-center">Not a scientific score, a directional read to help you decide where to focus. Your answers stay private.</p>
+      </div>
+    </section>
+
+    <!-- Full enquiry form (Section G) -->
+    <section class="section section--tight" id="enquiry" style="background: var(--paper); border-block:1px solid var(--line);">
+      <div class="container grid grid--2" style="align-items:start; gap:3rem;">
+        <div class="reveal">
+          <span class="eyebrow">Request my Book Growth Assessment</span>
+          <h2 class="mt-2">Tell us about your book.</h2>
+          <p class="lead">The more we know, the more useful our recommendations will be. Every submission is reviewed personally.</p>
+
+          <div class="panel mt-4" style="background: var(--paper-bright);">
+            <h4 style="font-family:var(--font-mono); font-size:var(--fs-mono); letter-spacing:.12em; text-transform:uppercase; color:var(--bronze-600); margin-bottom:0.9rem;">What happens next</h4>
+            <ol style="display:grid; gap:0.75rem; counter-reset: step; list-style:none; padding:0;">
+              <li style="display:flex; gap:0.9rem; align-items:flex-start;">
+                <span style="font-family:var(--font-mono); font-size:var(--fs-mono); color:var(--bronze-600);">1</span>
+                <span class="small muted" style="margin:0;">We review your book, market and objectives.</span>
+              </li>
+              <li style="display:flex; gap:0.9rem; align-items:flex-start;">
+                <span style="font-family:var(--font-mono); font-size:var(--fs-mono); color:var(--bronze-600);">2</span>
+                <span class="small muted" style="margin:0;">We reply within two business days with our initial read.</span>
+              </li>
+              <li style="display:flex; gap:0.9rem; align-items:flex-start;">
+                <span style="font-family:var(--font-mono); font-size:var(--fs-mono); color:var(--bronze-600);">3</span>
+                <span class="small muted" style="margin:0;">We recommend the single highest-leverage next step, no obligation.</span>
+              </li>
+            </ol>
+          </div>
+        </div>
+
+        <div class="panel reveal" data-delay="1" style="background: var(--paper-bright);">
+          <form data-form novalidate>
+            <div class="field">
+              <label for="name">Author name <span class="req">*</span></label>
+              <input class="input" id="name" name="name" type="text" placeholder="Jane Author" required />
+              <p class="field-error">Please enter your name.</p>
+            </div>
+
+            <div class="field">
+              <label for="email">Email address <span class="req">*</span></label>
+              <input class="input" id="email" name="email" type="email" placeholder="you@example.com" required />
+              <p class="field-error">Please enter a valid email address.</p>
+            </div>
+
+            <div class="field">
+              <label for="profile">Website or author profile</label>
+              <input class="input" id="profile" name="profile" type="url" placeholder="https://…" />
+              <p class="hint">Optional, a link to your site, Amazon author page or social profile.</p>
+            </div>
+
+            <div class="field">
+              <label for="bookTitle">Book title <span class="req">*</span></label>
+              <input class="input" id="bookTitle" name="bookTitle" type="text" placeholder="The title of your book" required />
+              <p class="field-error">Please enter your book's title.</p>
+            </div>
+
+            <div class="field">
+              <label for="genre">Genre or category <span class="req">*</span></label>
+              <select class="select" id="genre" name="genre" required>
+                <option value="">Select one…</option>
+                <option>Literary fiction</option>
+                <option>Commercial fiction</option>
+                <option>Romance</option>
+                <option>Mystery / thriller</option>
+                <option>Fantasy / science fiction</option>
+                <option>Nonfiction, business / self-development</option>
+                <option>Nonfiction, memoir</option>
+                <option>Nonfiction, other</option>
+                <option>Children's / young adult</option>
+                <option>Other</option>
+              </select>
+              <p class="field-error">Please select a genre.</p>
+            </div>
+
+            <div class="field">
+              <label for="publicationStatus">Publication status <span class="req">*</span></label>
+              <select class="select" id="publicationStatus" name="publicationStatus" required>
+                <option value="">Select one…</option>
+                <option value="pre-launch">Not yet published, preparing to launch</option>
+                <option value="launching">Launching soon (within 90 days)</option>
+                <option value="published">Published, selling now</option>
+                <option value="backlist">Published a while ago (backlist)</option>
+                <option value="multiple">Multiple books published</option>
+              </select>
+              <p class="field-error">Please select your publication status.</p>
+            </div>
+
+            <div class="field" data-depends="publicationStatus" data-depends-value="published,backlist,multiple" hidden>
+              <label for="salesSituation">How are sales going right now?</label>
+              <select class="select" id="salesSituation" name="salesSituation">
+                <option value="">Select one…</option>
+                <option>Consistent but I want more</option>
+                <option>Inconsistent / spikey</option>
+                <option>Slowing down</option>
+                <option>I have visibility but low conversion</option>
+                <option>I'm not sure how to read the numbers</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="challenge">Your biggest sales or marketing challenge <span class="req">*</span></label>
+              <select class="select" id="challenge" name="challenge" required>
+                <option value="">Select one…</option>
+                <option>People see my book, but they don't buy</option>
+                <option>My book is buried among competing titles</option>
+                <option>I don't know who my ideal readers are</option>
+                <option>I don't know how to market my book</option>
+                <option>My promotional content isn't generating sales</option>
+                <option>I need a better way to position my book</option>
+                <option>I'm preparing a launch and need a plan</option>
+                <option>Something else</option>
+              </select>
+              <p class="field-error">Please select your main challenge.</p>
+            </div>
+
+            <div class="field">
+              <label for="objective">Primary objective <span class="req">*</span></label>
+              <select class="select" id="objective" name="objective" required>
+                <option value="">Select one…</option>
+                <option>Sell more books consistently</option>
+                <option>Launch a new book well</option>
+                <option>Build a loyal reader audience</option>
+                <option>Understand my market and readers</option>
+                <option>Turn existing attention into sales</option>
+              </select>
+              <p class="field-error">Please select your primary objective.</p>
+            </div>
+
+            <div class="field">
+              <label>Services you're interested in</label>
+              <div class="check-row">
+                <label><input type="checkbox" name="services" value="market-intelligence" /><span>Market Intelligence</span></label>
+                <label><input type="checkbox" name="services" value="reverse-engineering" /><span>Reverse Engineering</span></label>
+                <label><input type="checkbox" name="services" value="creative-strategy" /><span>Creative Strategy</span></label>
+                <label><input type="checkbox" name="services" value="sales-page" /><span>Sales Page Optimization</span></label>
+                <label><input type="checkbox" name="services" value="author-website" /><span>Author Website</span></label>
+                <label><input type="checkbox" name="services" value="launch" /><span>Launch &amp; Acquisition</span></label>
+                <label><input type="checkbox" name="services" value="retention" /><span>Retention Systems</span></label>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="message">Additional information</label>
+              <textarea class="textarea" id="message" name="message" placeholder="Anything else that would help us understand your situation…"></textarea>
+            </div>
+
+            <div class="field">
+              <label style="display:flex; gap:0.6rem; align-items:flex-start; font-weight:500;">
+                <input type="checkbox" name="consent" required style="margin-top:0.3rem;" />
+                <span>I consent to Inkwriters contacting me about my enquiry, and I understand my details will be handled in line with the privacy statement below. <span class="req">*</span></span>
+              </label>
+              <p class="field-error">Please confirm you're happy for us to contact you.</p>
+            </div>
+
+            <button type="submit" class="btn btn--gold btn--lg" style="width:100%;">Request My Book Growth Assessment <span class="arrow">→</span></button>
+
+            <p class="form-note">No spam, no newsletters unless you ask. We only use your details to respond to your enquiry.</p>
+
+            <div class="form-success mt-3" data-form-success>
+              <h3>Thank you, your assessment request is in.</h3>
+              <p class="small muted mb-0">We'll review your book and reply within two business days. Keep an eye on your inbox.</p>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- Privacy & trust -->
+    <section class="section">
+      <div class="container container--narrow">
+        <div class="reveal">
+          <span class="eyebrow">Privacy &amp; trust</span>
+          <h2 class="mt-2">How we handle your information.</h2>
+          <div class="prose mt-3">
+            <p>Your enquiry is read by a real person, not an autoresponder. We use the information you provide solely to respond to your assessment request and, if you choose to work with us, to deliver the agreed services.</p>
+            <p>We do not sell, rent or share your personal information with third parties. You can request access to, correction of, or deletion of your data at any time by emailing us. Nothing in this site's demo or assessment content should be treated as a scientifically validated measurement.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer" data-ink-footer></footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 80" fill="none">
+  <g transform="translate(8 8)">
+    <path fill="#f5efe3" fill-rule="evenodd" d="M32 56 C24.5 44 15 30 13.5 18 C13 11.5 17 7.5 22 7.5 C27 7.5 29.5 10.5 30.6 14.5 C31.3 16.3 31.8 17.8 32 19.5 C32.2 17.8 32.7 16.3 33.4 14.5 C34.5 10.5 37 7.5 42 7.5 C47 7.5 51 11.5 50.5 18 C49 30 39.5 44 32 56 Z M30.85 28.5 L33.15 28.5 L33.15 51 L30.85 51 Z M28.4 24 a3.6 3.6 0 1 0 7.2 0 a3.6 3.6 0 1 0 -7.2 0 Z" />
+    <path d="M32 20.4 L32 8.4" stroke="#cfa966" stroke-width="2" stroke-linecap="round" />
+    <path d="M32 2.8 L34.2 5.6 L32 8.4 L29.8 5.6 Z" fill="#cfa966" />
+  </g>
+  <text x="88" y="55" font-family="Fraunces, Georgia, 'Times New Roman', serif" font-size="42" font-weight="600" fill="#f5efe3">Inkwriters</text>
+</svg>
