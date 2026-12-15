@@ -1492,6 +1492,7 @@ html.js .reveal[data-delay="3"] { transition-delay: 0.24s; }
 
 /* ---------------------------------------------------------------- Stats */
 .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5rem; text-align: center; }
+.stats-grid--3 { grid-template-columns: repeat(3, 1fr); }
 .stat { padding: 1.5rem 1rem; }
 .stat + .stat { border-left: 1px solid var(--line-ink); }
 .stat__value {

@@ -25,6 +25,21 @@
       .replace(/'/g, "&#39;");
   }
 
+  /* Site root, worked out from this script's own path ("js/main.js" on root
+     pages, "../js/main.js" in sub-folders) so that header and footer links
+     also resolve correctly on pages such as /insights/ and /author-resources/. */
+  var ROOT = (function () {
+    var el = doc.currentScript;
+    var src = el ? el.getAttribute("src") || "" : "";
+    var m = src.match(/^(.*?)js\/main\.js/);
+    return m ? m[1] : "";
+  })();
+  function link(url) {
+    url = String(url == null ? "" : url);
+    if (!url || /^(?:[a-z][a-z0-9+.-]*:|#|\/)/i.test(url)) return url;
+    return ROOT + url;
+  }
+
   /* Logomark: fountain-pen nib with a gold "growth" spark (nib tinted via currentColor) */
   var LOGOMARK_SVG =
     '<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">' +
@@ -54,7 +69,7 @@
       if (item.items && item.items.length) {
         const links = item.items.map(function (child) {
           const current = isCurrentPage(child.url) ? ' aria-current="page"' : "";
-          return '<a href="' + esc(child.url) + '"' + current + ">" + esc(child.label) + "</a>";
+          return '<a href="' + esc(link(child.url)) + '"' + current + ">" + esc(child.label) + "</a>";
         }).join("");
         return (
           '<div class="nav-item has-dropdown">' +
@@ -67,11 +82,11 @@
         );
       }
       const current = isCurrentPage(item.url) ? ' aria-current="page"' : "";
-      return '<a class="nav-link" href="' + esc(item.url) + '"' + current + ">" + esc(item.label) + "</a>";
+      return '<a class="nav-link" href="' + esc(link(item.url)) + '"' + current + ">" + esc(item.label) + "</a>";
     }).join("");
 
     const cta = cfg.primaryCta
-      ? '<a class="btn btn--primary" href="' + esc(cfg.primaryCta.url) + '">' + esc(cfg.primaryCta.label) + "</a>"
+      ? '<a class="btn btn--primary" href="' + esc(link(cfg.primaryCta.url)) + '">' + esc(cfg.primaryCta.label) + "</a>"
       : "";
 
     mount.innerHTML =
@@ -82,7 +97,7 @@
         "</div>" +
       "</div>" +
       '<div class="container site-header__inner">' +
-        '<a class="brand" href="index.html" aria-label="' + esc(cfg.brand.name) + ' home">' +
+        '<a class="brand" href="' + esc(link("index.html")) + '" aria-label="' + esc(cfg.brand.name) + ' home">' +
           '<span class="brand__mark" aria-hidden="true">' + LOGOMARK_SVG + "</span>" +
           '<span class="brand__name">' + esc(cfg.brand.wordmark) + "</span>" +
         "</a>" +
@@ -132,7 +147,7 @@
     const contact = cfg.contact || {};
 
     const listGroup = (items) =>
-      (items || []).map((i) => "<li><a href=\"" + esc(i.url) + "\">" + esc(i.label) + "</a></li>").join("");
+      (items || []).map((i) => "<li><a href=\"" + esc(link(i.url)) + "\">" + esc(i.label) + "</a></li>").join("");
 
     const platforms = (cfg.platforms || []).map(function (p) { return "<li>" + esc(p) + "</li>"; }).join("");
 
@@ -156,7 +171,7 @@
 
         '<div class="footer-grid">' +
           '<div class="footer-brand">' +
-            '<a class="brand" href="index.html" aria-label="' + esc(cfg.brand.name) + ' home">' +
+            '<a class="brand" href="' + esc(link("index.html")) + '" aria-label="' + esc(cfg.brand.name) + ' home">' +
               '<span class="brand__mark" aria-hidden="true">' + LOGOMARK_SVG + "</span>" +
               '<span class="brand__name">' + esc(cfg.brand.wordmark) + "</span>" +
             "</a>" +
@@ -167,11 +182,11 @@
           '<div class="footer-col"><h4>Explore</h4><ul>' + listGroup(cfg.footer.explore) + "</ul></div>" +
           '<div class="footer-col"><h4>Services</h4><ul>' + listGroup(cfg.footer.services) + "</ul></div>" +
           '<div class="footer-col"><h4>Resources</h4><ul>' +
-            '<li><a href="process.html">Our Process</a></li>' +
-            '<li><a href="case-studies.html">Case Studies</a></li>' +
-            '<li><a href="insights.html">Insights</a></li>' +
-            '<li><a href="for-authors.html">For Authors</a></li>' +
-            '<li><a href="contact.html">Book Growth Assessment</a></li>' +
+            '<li><a href="' + link("process.html") + '">Our Process</a></li>' +
+            '<li><a href="' + link("case-studies.html") + '">Case Studies</a></li>' +
+            '<li><a href="' + link("insights.html") + '">Insights</a></li>' +
+            '<li><a href="' + link("for-authors.html") + '">For Authors</a></li>' +
+            '<li><a href="' + link("contact.html") + '">Book Growth Assessment</a></li>' +
           "</ul></div>" +
         "</div>" +
 
@@ -184,8 +199,8 @@
           "<span>© " + year + " " + esc(cfg.brand.name) + ". All rights reserved.</span>" +
           '<span class="footer-bottom__trust">' + esc(cfg.trustLine || "") + "</span>" +
           "<nav aria-label=\"Legal\">" +
-            '<a href="refund-policy.html">Refund Policy</a>' +
-            '<a href="#privacy">Privacy</a>' +
+            '<a href="' + link("refund-policy.html") + '">Refund Policy</a>' +
+            '<a href="' + link("contact.html#privacy") + '">Privacy</a>' +
             '<a href="#terms">Terms</a>' +
           "</nav>" +
         "</div>" +
