@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 
 # Sitemap
-Sitemap: https://inkwriters.co/sitemap.xml
+Sitemap: https://www.inkwriters.co/sitemap.xml
