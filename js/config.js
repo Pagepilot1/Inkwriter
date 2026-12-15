@@ -93,8 +93,6 @@ window.INKWRITERS = {
   /* ---- Trust / credibility --------------------------------------------- */
   trustLine:
     "Helping independent authors get discovered, sell more books and build a readership that grows.",
-  // Rating carried over from our publishing track record (owner-verified)
-  rating: { value: "4.9", label: "rated by authors on Google & Trustpilot" },
   // Media outlets that have featured our work
   media: ["ABC News", "Bloomberg", "Inc. Magazine", "USA Today", "The Wall Street Journal", "Yahoo!"],
   // Platforms we help authors sell on (rendered as a wordmark strip)
@@ -104,7 +102,6 @@ window.INKWRITERS = {
     { value: "400M+", label: "words edited & polished" },
     { value: "9", label: "years helping authors" },
     { value: "10k", label: "authors served" },
-    { value: "4.9★", label: "average author rating" },
   ],
   // Founder / leader
   founder: {
