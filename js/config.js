@@ -81,6 +81,7 @@ window.INKWRITERS = {
     {
       label: "Resources",
       items: [
+        { label: "About Inkwriters", url: "about.html" },
         { label: "Our Process", url: "process.html" },
         { label: "Case Studies", url: "case-studies.html" },
         { label: "Insights", url: "insights.html" },
@@ -105,17 +106,19 @@ window.INKWRITERS = {
   ],
   // Founder / leader
   founder: {
-    name: "Jennifer Rotner",
-    title: "Founder & CEO",
-    quote:
-      "Your book deserves more than promotion. It deserves a strategy built around why readers buy, and a team that treats your success as its own.",
-    photo: "",
+    name: "Israel Oni",
+    title: "Founder",
+    quote: "", // TODO(Oni): add a short quote in your own words, if you want one shown
+    photo: "", // TODO(Oni): add a photo path, e.g. assets/israel-oni.jpg
   },
 
   /* ---- Footer link groups ---------------------------------------------- */
   footer: {
     explore: [
+      { label: "About Inkwriters", url: "about.html" },
       { label: "Services", url: "services.html" },
+      { label: "Book Marketing Agency", url: "book-marketing-agency.html" },
+      { label: "Amazon Book Marketing", url: "amazon-book-marketing.html" },
       { label: "Pricing", url: "pricing.html" },
       { label: "Author Tools", url: "author-resources.html" },
       { label: "Our Process", url: "process.html" },
