@@ -32,6 +32,12 @@ window.INKWRITERS = {
     },
   },
 
+  /* ---- Social profiles (shown as icons in the footer) ------------------ */
+  social: [
+    { label: "LinkedIn", url: "https://www.linkedin.com/company/inkwritersresources/" },
+    { label: "X", url: "https://x.com/inkwriter_s" },
+  ],
+
   /* ---- Primary navigation (nested items render as dropdowns) ----------- */
   nav: [
     {
@@ -149,7 +155,7 @@ window.INKWRITERS = {
     description:
       "Inkwriters is a book marketing and author growth agency. We use reader research, market intelligence, reverse engineering and creative strategy to turn attention into book sales.",
     ogImage: "", // optional absolute URL to a share image
-    twitterHandle: "@inkwriters",
+    twitterHandle: "@inkwriter_s",
   },
 
   /* ---- Anti-scam notice (shown on every page load) --------------------- */
