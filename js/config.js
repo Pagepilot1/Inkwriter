@@ -106,11 +106,10 @@ window.INKWRITERS = {
   ],
   // Founder / leader
   founder: {
-    name: "Jennifer Rotner",
-    title: "Founder & CEO",
-    quote:
-      "Your book deserves more than promotion. It deserves a strategy built around why readers buy, and a team that treats your success as its own.",
-    photo: "",
+    name: "Israel Oni",
+    title: "Founder",
+    quote: "", // TODO(Oni): add a short quote in your own words, if you want one shown
+    photo: "", // TODO(Oni): add a photo path, e.g. assets/israel-oni.jpg
   },
 
   /* ---- Footer link groups ---------------------------------------------- */
