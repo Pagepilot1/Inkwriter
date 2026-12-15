@@ -151,6 +151,16 @@
 
     const platforms = (cfg.platforms || []).map(function (p) { return "<li>" + esc(p) + "</li>"; }).join("");
 
+    const SOCIAL_ICONS = {
+      LinkedIn: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>',
+      X: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.9 1.15h3.68l-8.04 9.19L24 22.85h-7.41l-5.8-7.58-6.64 7.58H.47l8.6-9.83L0 1.15h7.59l5.24 6.93zM17.61 20.64h2.04L6.49 3.24H4.3z"/></svg>',
+    };
+    const socialRow = (cfg.social || []).length
+      ? '<div class="footer-social">' + cfg.social.map(function (s) {
+          return '<a href="' + esc(s.url) + '" target="_blank" rel="noopener" aria-label="' + esc(cfg.brand.name) + " on " + esc(s.label) + '">' + (SOCIAL_ICONS[s.label] || esc(s.label)) + "</a>";
+        }).join("") + "</div>"
+      : "";
+
     const phoneRow = contact.phone
       ? '<a href="tel:' + esc(String(contact.phone).replace(/[^+\d]/g, "")) + '" style="color:var(--gold)">' + esc(contact.phone) + "</a>"
       : "";
@@ -178,6 +188,7 @@
             "<p>" + esc(cfg.brand.descriptor) + "</p>" +
             (contact.email ? '<p class="mt-2"><a href="mailto:' + esc(contact.email) + '" style="color:var(--gold)">' + esc(contact.email) + "</a></p>" : "") +
             (phoneRow ? '<p><span style="color:var(--gold)">' + phoneRow + "</span></p>" : "") +
+            socialRow +
           "</div>" +
           '<div class="footer-col"><h4>Explore</h4><ul>' + listGroup(cfg.footer.explore) + "</ul></div>" +
           '<div class="footer-col"><h4>Services</h4><ul>' + listGroup(cfg.footer.services) + "</ul></div>" +
