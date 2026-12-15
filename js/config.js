@@ -81,6 +81,7 @@ window.INKWRITERS = {
     {
       label: "Resources",
       items: [
+        { label: "About Inkwriters", url: "about.html" },
         { label: "Our Process", url: "process.html" },
         { label: "Case Studies", url: "case-studies.html" },
         { label: "Insights", url: "insights.html" },
@@ -115,7 +116,10 @@ window.INKWRITERS = {
   /* ---- Footer link groups ---------------------------------------------- */
   footer: {
     explore: [
+      { label: "About Inkwriters", url: "about.html" },
       { label: "Services", url: "services.html" },
+      { label: "Book Marketing Agency", url: "book-marketing-agency.html" },
+      { label: "Amazon Book Marketing", url: "amazon-book-marketing.html" },
       { label: "Pricing", url: "pricing.html" },
       { label: "Author Tools", url: "author-resources.html" },
       { label: "Our Process", url: "process.html" },
