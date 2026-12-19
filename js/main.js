@@ -196,6 +196,7 @@
             '<li><a href="' + link("process.html") + '">Our Process</a></li>' +
             '<li><a href="' + link("case-studies.html") + '">Case Studies</a></li>' +
             '<li><a href="' + link("insights.html") + '">Insights</a></li>' +
+            '<li><a href="' + link("insights/book-marketing-questions.html") + '">Author Questions</a></li>' +
             '<li><a href="' + link("for-authors.html") + '">For Authors</a></li>' +
             '<li><a href="' + link("contact.html") + '">Book Growth Assessment</a></li>' +
           "</ul></div>" +
