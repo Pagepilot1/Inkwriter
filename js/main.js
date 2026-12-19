@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Inkwriters, Main application script
+   InkWriters, Main application script
    --------------------------------------------------------------------------
    Renders the shared header & footer from js/config.js and powers all
    interactive components: navigation, reveal animations, FAQ, the Book
@@ -309,7 +309,7 @@
           $(".journey-detail h3", detail).textContent = d.title;
           $(".journey-detail p:not(.how)", detail).textContent = d.desc;
           $(".journey-detail .how", detail).innerHTML =
-            "<strong>How Inkwriters helps:</strong> " + d.how;
+            "<strong>How InkWriters helps:</strong> " + d.how;
         }
       }
 

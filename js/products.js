@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Inkwriters — Author Marketing Tools & Resources · Product Catalog
+   InkWriters — Author Marketing Tools & Resources · Product Catalog
    --------------------------------------------------------------------------
    Centralized data for the digital products storefront. The storefront page
    and product detail pages are rendered from this single source of truth.
@@ -51,7 +51,7 @@ window.INKWRITERS_PRODUCTS = [
     delivery:
       "Delivered by email after confirmed purchase. We send your files to the email address you contact us from.",
     refund:
-      "Subject to the Inkwriters digital product refund policy. Please review the refund policy before purchase.",
+      "Subject to the InkWriters digital product refund policy. Please review the refund policy before purchase.",
     formats: ["XLSX", "PDF"],
     cta: "Get Keyword Intelligence Kit — $399",
     featured: true,
@@ -103,7 +103,7 @@ window.INKWRITERS_PRODUCTS = [
     delivery:
       "Delivered by email after confirmed purchase. We send your files to the email address you contact us from.",
     refund:
-      "Subject to the Inkwriters digital product refund policy.",
+      "Subject to the InkWriters digital product refund policy.",
     formats: ["XLSX", "PDF", "DOCX"],
     cta: "Get Listing Toolkit — $349",
     featured: false,
@@ -154,7 +154,7 @@ window.INKWRITERS_PRODUCTS = [
     delivery:
       "Delivered by email after confirmed purchase. We send your files to the email address you contact us from.",
     refund:
-      "Subject to the Inkwriters digital product refund policy.",
+      "Subject to the InkWriters digital product refund policy.",
     formats: ["Editable templates", "PNG", "PDF"],
     cta: "Get A+ Content Studio — $499",
     featured: false,
@@ -177,7 +177,7 @@ window.INKWRITERS_PRODUCTS = [
     short:
       "A structured competitive research resource that helps authors analyze comparable titles, evaluate market positioning, and organize evidence-based book marketing decisions.",
     whatItIs:
-      "The BookMarket Reverse-Engineering Lab is a competitive research system based on Inkwriters' Reverse-Market Method. It gives you structured tools to study comparable books using public information, map how they position themselves, and identify the openings your book can own.",
+      "The BookMarket Reverse-Engineering Lab is a competitive research system based on InkWriters' Reverse-Market Method. It gives you structured tools to study comparable books using public information, map how they position themselves, and identify the openings your book can own.",
     contents: [
       "Comparable-book research workbook",
       "Competitor positioning matrix",
@@ -207,13 +207,13 @@ window.INKWRITERS_PRODUCTS = [
     delivery:
       "Delivered by email after confirmed purchase. We send your files to the email address you contact us from.",
     refund:
-      "Subject to the Inkwriters digital product refund policy.",
+      "Subject to the InkWriters digital product refund policy.",
     formats: ["XLSX", "PDF"],
     cta: "Get Market Intelligence Lab — $599",
     featured: true,
     status: "published",
     faq: [
-      { q: "Is this the same as Inkwriters' done-for-you research service?", a: "No. This is a self-guided toolkit. Custom research is a separate service." },
+      { q: "Is this the same as InkWriters' done-for-you research service?", a: "No. This is a self-guided toolkit. Custom research is a separate service." },
       { q: "Does it include competitor sales data?", a: "No. It only helps you organize public information you gather yourself." },
     ],
     related: ["authorkeyword-intelligence-kit", "readerreach-audience-navigator"],
@@ -260,7 +260,7 @@ window.INKWRITERS_PRODUCTS = [
     delivery:
       "Delivered by email after confirmed purchase. We send your files to the email address you contact us from.",
     refund:
-      "Subject to the Inkwriters digital product refund policy.",
+      "Subject to the InkWriters digital product refund policy.",
     formats: ["Editable templates", "PNG", "PDF"],
     cta: "Get Creative Vault — $349",
     featured: false,
@@ -312,7 +312,7 @@ window.INKWRITERS_PRODUCTS = [
     delivery:
       "Delivered by email after confirmed purchase. We send your files to the email address you contact us from.",
     refund:
-      "Subject to the Inkwriters digital product refund policy.",
+      "Subject to the InkWriters digital product refund policy.",
     formats: ["XLSX", "PDF"],
     cta: "Get Audience Navigator — $449",
     featured: false,
@@ -366,7 +366,7 @@ window.INKWRITERS_PRODUCTS = [
     delivery:
       "Delivered by email after confirmed purchase. We send your files to the email address you contact us from.",
     refund:
-      "Subject to the Inkwriters digital product refund policy.",
+      "Subject to the InkWriters digital product refund policy.",
     formats: ["XLSX", "PDF"],
     cta: "Get Campaign Command Kit — $699",
     featured: true,
@@ -381,15 +381,15 @@ window.INKWRITERS_PRODUCTS = [
   {
     id: "author-growth-suite",
     slug: "author-growth-suite",
-    name: "Inkwriters Author Growth Suite",
+    name: "InkWriters Author Growth Suite",
     category: "Complete Author Resources",
     categoryShort: "Complete Bundle",
     price: 899,
     headline: "One Connected Resource System for Book Research, Optimization and Promotion.",
     short:
-      "A comprehensive digital bundle bringing together Inkwriters' core publishing research, Amazon optimization, reader audience development, promotional creative, and campaign planning resources. This is a resource bundle, not a managed growth service.",
+      "A comprehensive digital bundle bringing together InkWriters' core publishing research, Amazon optimization, reader audience development, promotional creative, and campaign planning resources. This is a resource bundle, not a managed growth service.",
     whatItIs:
-      "The Inkwriters Author Growth Suite is the complete self-guided resource system. It combines all seven core toolkits into one connected library, with a master getting-started guide and a recommended usage sequence so you can work through research, optimization, promotion, and measurement in the right order.",
+      "The InkWriters Author Growth Suite is the complete self-guided resource system. It combines all seven core toolkits into one connected library, with a master getting-started guide and a recommended usage sequence so you can work through research, optimization, promotion, and measurement in the right order.",
     contents: [
       "AuthorKeyword Intelligence Kit",
       "BookListing Conversion Toolkit",
@@ -419,7 +419,7 @@ window.INKWRITERS_PRODUCTS = [
     delivery:
       "Delivered by email after confirmed purchase. We send your files to the email address you contact us from.",
     refund:
-      "Subject to the Inkwriters digital product refund policy.",
+      "Subject to the InkWriters digital product refund policy.",
     formats: ["XLSX", "PDF", "DOCX", "Editable templates", "PNG"],
     cta: "Get Author Growth Suite — $899",
     featured: true,
