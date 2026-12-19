@@ -91,6 +91,7 @@ window.INKWRITERS = {
         { label: "Our Process", url: "process.html" },
         { label: "Case Studies", url: "case-studies.html" },
         { label: "Insights", url: "insights.html" },
+        { label: "Author Questions", url: "insights/book-marketing-questions.html" },
         { label: "FAQ", url: "index.html#faq" },
       ],
     },
