@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Inkwriters — Author Tools Storefront logic
+   InkWriters — Author Tools Storefront logic
    --------------------------------------------------------------------------
    Renders the product catalog, category filters, search, sort, the guided
    recommendation quiz, and product detail pages from js/products.js.

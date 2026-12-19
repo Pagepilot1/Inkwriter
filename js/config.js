@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Inkwriters, Centralized Site Configuration
+   InkWriters, Centralized Site Configuration
    --------------------------------------------------------------------------
    Everything brand-related lives here. Update this single file to change
    the brand name, contact details, social links, navigation and services
@@ -10,8 +10,8 @@
 window.INKWRITERS = {
   /* ---- Brand ----------------------------------------------------------- */
   brand: {
-    name: "Inkwriters",
-    wordmark: "Inkwriters",
+    name: "InkWriters",
+    wordmark: "InkWriters",
     tagline: "Book marketing, author growth & creative strategy",
     // Short descriptor used in the footer and meta
     descriptor:
@@ -87,7 +87,7 @@ window.INKWRITERS = {
     {
       label: "Resources",
       items: [
-        { label: "About Inkwriters", url: "about.html" },
+        { label: "About InkWriters", url: "about.html" },
         { label: "Our Process", url: "process.html" },
         { label: "Case Studies", url: "case-studies.html" },
         { label: "Insights", url: "insights.html" },
@@ -106,22 +106,22 @@ window.INKWRITERS = {
   platforms: ["Amazon", "Apple Books", "Barnes & Noble", "Kobo", "Google Play Books", "IngramSpark"],
   // Real track-record numbers
   stats: [
-    { value: "400M+", label: "words edited & polished" },
-    { value: "9", label: "years helping authors" },
-    { value: "10k", label: "authors served" },
+    { value: "3", label: "years in operation" },
+    { value: "5+", label: "years of founder experience" },
+    { value: "1:1", label: "personalized growth plan for every author" },
   ],
   // Founder / leader
   founder: {
     name: "Israel Oni",
-    title: "Founder",
+    title: "Founder and Publishing Intelligence Strategist",
     quote: "", // TODO(Oni): add a short quote in your own words, if you want one shown
-    photo: "", // TODO(Oni): add a photo path, e.g. assets/israel-oni.jpg
+    photo: "assets/israel-oni.jpg",
   },
 
   /* ---- Footer link groups ---------------------------------------------- */
   footer: {
     explore: [
-      { label: "About Inkwriters", url: "about.html" },
+      { label: "About InkWriters", url: "about.html" },
       { label: "Services", url: "services.html" },
       { label: "Book Marketing Agency", url: "book-marketing-agency.html" },
       { label: "Amazon Book Marketing", url: "amazon-book-marketing.html" },
@@ -157,9 +157,9 @@ window.INKWRITERS = {
 
   /* ---- Meta defaults (used by pages that don't override) --------------- */
   meta: {
-    titleSuffix: "Inkwriters",
+    titleSuffix: "InkWriters",
     description:
-      "Inkwriters is a book marketing and author growth agency. We use reader research, market intelligence, reverse engineering and creative strategy to turn attention into book sales.",
+      "InkWriters is a book marketing and author growth agency. We use reader research, market intelligence, reverse engineering and creative strategy to turn attention into book sales.",
     ogImage: "", // optional absolute URL to a share image
     twitterHandle: "@inkwriter_s",
   },
@@ -169,7 +169,7 @@ window.INKWRITERS = {
     enabled: true,
     heading: "Scam alert",
     text:
-      "The only email domain used by Inkwriters is @inkwriters.co. We will never contact you from any other address, or ask for payment or personal details outside official channels. If you receive a message claiming to be us from another domain, it is not us.",
+      "The only email domain used by InkWriters is @inkwriters.co. We will never contact you from any other address, or ask for payment or personal details outside official channels. If you receive a message claiming to be us from another domain, it is not us.",
   },
 
   /* ---- Testimonials (real client reviews, carried over from our publishing record) */
