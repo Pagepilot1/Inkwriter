@@ -1,0 +1,426 @@
+// InkWriters Author Hub API: accounts, community, chats, reviews and notifications.
+// One serverless function. Data lives in Postgres (Neon, through the Vercel integration).
+"use strict";
+const crypto = require("crypto");
+
+const TEAMKEY = "team@inkwriters.co"; // the shared public identity of the InkWriters team
+const FLAIRS = ["Discussion", "Question", "Tip", "Win", "Book rec"];
+const STRIP = ["notes", "msgs", "unread", "teamUnread", "liked"]; // kept in their own tables
+const MAXBODY = 3 * 1024 * 1024;
+
+let _q = null;
+function db() {
+  if (_q) return _q;
+  const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+  if (!url) throw httpErr(503, "The database isn't connected yet.");
+  const { neon } = require("@neondatabase/serverless");
+  const sql = neon(url);
+  _q = (text, params = []) => sql.query(text, params);
+  return _q;
+}
+function useDb(q) { _q = q; ready = false; } // for tests
+
+let ready = false;
+async function migrate() {
+  if (ready) return;
+  const q = db();
+  await q(`create table if not exists users (key text primary key, email text unique not null, name text not null, pen text default '', role text not null, bio text default '', genre text default '', photo text default '', pass text not null, salt text not null, data jsonb default '{}'::jsonb, prefs jsonb default '{}'::jsonb, created timestamptz default now(), seen timestamptz default now())`);
+  await q(`create table if not exists sessions (token text primary key, ukey text not null, created timestamptz default now())`);
+  await q(`create table if not exists docs (coll text not null, id text not null, parent text default '', owner text default '', data jsonb default '{}'::jsonb, at timestamptz default now(), primary key (coll, id))`);
+  await q(`create table if not exists notes (id text primary key, ukey text not null, t text not null, go text default '', ref jsonb default '{}'::jsonb, kind text default '', at timestamptz default now(), r boolean default false)`);
+  await q(`create table if not exists attempts (email text not null, at timestamptz default now())`);
+  await q(`create table if not exists rev (id int primary key, n bigint not null)`);
+  const r = await q(`select n from rev where id=1`);
+  if (!r.length) { await q(`insert into rev (id,n) values (1,1)`); await seed(); }
+  ready = true;
+}
+
+/* ---------- helpers ---------- */
+function httpErr(code, msg) { const e = new Error(msg); e.code = code; return e; }
+const now = () => new Date().toISOString();
+const rid = (n = 9) => crypto.randomBytes(n).toString("base64url").replace(/[-_]/g, "").slice(0, n).toLowerCase() || "x" + Date.now();
+const okId = s => typeof s === "string" && /^[a-z0-9]{1,24}$/i.test(s);
+const str = (v, max) => String(v == null ? "" : v).slice(0, max);
+const hash = (pw, salt) => crypto.scryptSync(pw, salt, 64).toString("hex");
+async function bump() { await db()(`update rev set n=n+1 where id=1`); }
+async function getDocs(coll) { return (await db()(`select id,parent,owner,data,at from docs where coll=$1`, [coll])).map(r => ({ ...r, data: typeof r.data === "string" ? JSON.parse(r.data) : r.data })); }
+async function getDoc(coll, id) { const r = await db()(`select id,parent,owner,data,at from docs where coll=$1 and id=$2`, [coll, id]); if (!r.length) return null; const x = r[0]; return { ...x, data: typeof x.data === "string" ? JSON.parse(x.data) : x.data }; }
+async function putDoc(coll, id, data, parent = "", owner = "") {
+  await db()(`insert into docs (coll,id,parent,owner,data,at) values ($1,$2,$3,$4,$5::jsonb,now()) on conflict (coll,id) do update set data=excluded.data, parent=excluded.parent, owner=excluded.owner, at=now()`, [coll, id, parent, owner, JSON.stringify(data)]);
+}
+async function delDoc(coll, id) { await db()(`delete from docs where coll=$1 and id=$2`, [coll, id]); }
+const parseJ = v => (typeof v === "string" ? JSON.parse(v) : v) || {};
+
+// Large pictures are stored once and served by URL, so state stays small.
+async function extractImages(v) {
+  if (typeof v === "string") {
+    if (v.startsWith("data:image/") && v.length > 1500) {
+      if (v.length > 2_500_000) throw httpErr(413, "That image is too large. Try a smaller one.");
+      const id = crypto.createHash("sha1").update(v).digest("hex").slice(0, 20);
+      if (!(await getDoc("img", id))) await putDoc("img", id, { d: v });
+      return "/api/app?img=" + id;
+    }
+    return v;
+  }
+  if (Array.isArray(v)) { const o = []; for (const x of v) o.push(await extractImages(x)); return o; }
+  if (v && typeof v === "object") { const o = {}; for (const k of Object.keys(v)) o[k] = await extractImages(v[k]); return o; }
+  return v;
+}
+
+/* ---------- notifications: only the people involved ---------- */
+async function teamKeys() { return (await db()(`select key from users where role='team'`)).map(r => r.key); }
+async function notify(recipients, me, t, go, ref = {}, kind = "", pref = "") {
+  const sent = new Set();
+  for (let k of recipients) {
+    const list = k === TEAMKEY ? await teamKeys() : [k];
+    for (const u of list) {
+      if (!u || sent.has(u) || u === me.ukey || (k === TEAMKEY && me.key === TEAMKEY)) continue;
+      const r = await db()(`select prefs from users where key=$1`, [u]); if (!r.length) continue;
+      const p = parseJ(r[0].prefs); if (pref && p[pref] === 0) continue;
+      await db()(`insert into notes (id,ukey,t,go,ref,kind,at,r) values ($1,$2,$3,$4,$5::jsonb,$6,now(),false)`, [rid(12), u, str(t, 300), go, JSON.stringify(ref), kind]);
+      sent.add(u);
+    }
+  }
+  return sent.size;
+}
+async function notifyEveryone(me, t, go, ref, kind, pref) {
+  const all = (await db()(`select key from users`)).map(r => r.key);
+  return notify(all, me, t, go, ref, kind, pref);
+}
+async function displayName(key) {
+  if (key === TEAMKEY) return "InkWriters team";
+  const r = await db()(`select name,pen from users where key=$1`, [key]);
+  return r.length ? (r[0].pen || r[0].name) : "A member";
+}
+
+/* ---------- seed ---------- */
+async function seed() {
+  const groups = [["g1","Memoir and life writing","For anyone turning real life into a book."],["g2","Amazon KDP help desk","Questions about KDP, categories, keywords and A+ Content."],["g3","Launch club","Plan launches together and cheer each other on."],["g4","Readers' corner","Readers and authors talking about books they love."],["g5","Children's book authors","Picture books, early readers and middle grade."],["g6","Fiction workshop","Craft, covers and blurbs for novelists."],["g7","Fantasy and sci-fi writers","Worldbuilding, magic systems, series and covers for speculative fiction."],["g8","Romance writers","Tropes, heat levels, series and what romance readers expect."],["g9","Thriller, mystery and crime","Twists, pacing and finding readers for page-turners."],["g10","Nonfiction and business authors","Books that build authority, speaking and consulting work."],["g11","Faith and Christian writers","Devotionals, testimony and faith-based fiction."],["g12","Self-help and wellness","Health, mindset and personal growth books."],["g13","Poetry corner","Craft, collections and how poets find readers."],["g14","Audiobooks and narration","Producing, narrating and selling audiobooks."],["g15","Cover and design clinic","Honest feedback on covers, A+ Content and ad images."],["g16","Book marketing and ads","Amazon Ads, newsletters, social and launch promotion."],["g17","Beta readers and critique","Find beta readers and trade honest critiques of drafts."],["g18","First-time authors","From first draft to first launch: ask anything."],["g19","Fantasy readers","Readers talking about the fantasy books they love."],["g20","BookTok and bookstagram","Short videos, reels and book photos that reach readers."]];
+  const C = ["#081b33","#168568","#b3562f","#35506e","#8a6526","#5b4b8a","#1f5a48","#7a2e3a","#2b4d7a","#6a4220"];
+  for (let i = 0; i < groups.length; i++) { const [id, name, desc] = groups[i]; await putDoc("group", id, { name, desc, c: C[i % C.length] }); }
+  await putDoc("thread", "th1", { g: "g2", by: TEAMKEY, title: "Welcome to the KDP help desk", body: "Ask anything about KDP here: categories, keywords, A+ Content, pricing or why a book isn't showing in search. Experts from the InkWriters team answer here every week.\n\nPlease keep it kind, and never share passwords or account details.", flair: "Tip", at: now(), pin: 1 }, "g2", TEAMKEY);
+  try { const S = require("./seed.json"); for (const p of S.posts || []) await putDoc("post", p.id, p, "", TEAMKEY); (S.showcase || []).forEach((s, i) => s.ord = i); for (const s of S.showcase || []) { const d = Object.assign({}, s); delete d.id; await putDoc("show", s.id, d); } for (const x of S.experts || []) { const d = Object.assign({}, x); delete d.id; await putDoc("expert", x.id, d, "", d.email); } } catch (e) { console.error("seed", e.message); }
+  await putDoc("config", "rules", { v: ["Be kind and constructive.", "No spam, self-promotion only where a community allows it.", "No paid, swapped or fake reviews, here or on Amazon.", "Never share passwords, account numbers or payment details.", "Report anything that breaks these rules. The InkWriters team reviews every report."] });
+}
+
+/* ---------- auth ---------- */
+function cookie(res, token, maxAge) {
+  res.setHeader("Set-Cookie", `iw_s=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`);
+}
+async function sessionUser(req) {
+  const m = /(?:^|;\s*)iw_s=([A-Za-z0-9_-]{20,})/.exec(req.headers.cookie || "");
+  if (!m) return null;
+  const r = await db()(`select u.key,u.email,u.name,u.pen,u.role,u.bio,u.genre,u.photo,u.data,u.prefs from sessions s join users u on u.key=s.ukey where s.token=$1`, [m[1]]);
+  if (!r.length) return null;
+  const u = r[0];
+  return { ukey: u.key, key: u.role === "team" ? TEAMKEY : u.key, role: u.role, email: u.email, name: u.name, pen: u.pen, bio: u.bio, genre: u.genre, photo: u.photo, data: parseJ(u.data), prefs: parseJ(u.prefs), token: m[1] };
+}
+async function newSession(res, ukey) {
+  const token = crypto.randomBytes(32).toString("base64url");
+  await db()(`insert into sessions (token,ukey) values ($1,$2)`, [token, ukey]);
+  cookie(res, token, 60 * 60 * 24 * 60);
+}
+const emailOk = e => typeof e === "string" && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) && e.length < 200;
+
+async function signup(b, res) {
+  const email = str(b.email, 200).trim().toLowerCase(), pw = String(b.password || "");
+  if (!str(b.name, 120).trim()) throw httpErr(400, "Enter your name.");
+  if (!emailOk(email)) throw httpErr(400, "Enter a valid email address.");
+  if (pw.length < 8 || pw.length > 200) throw httpErr(400, "Use at least 8 characters for your password.");
+  if ((await db()(`select 1 from users where email=$1`, [email])).length) throw httpErr(409, "That email already has an account. Sign in instead.");
+  let role = b.role === "reader" ? "reader" : "author", expertId = "";
+  const invite = str(b.invite, 40).trim().toUpperCase();
+  if (invite) {
+    const xs = await getDocs("expert"); const x = xs.find(d => d.data.inviteEmail === email && d.data.invite === invite);
+    const staff = (await getDoc("config", "staff"))?.data.v || [];
+    const s = staff.find(p => (p.email || "").toLowerCase() === email && p.invite === invite);
+    if (x) { role = "expert"; expertId = x.id; }
+    else if (s) role = "team";
+    else if (process.env.INKWRITERS_TEAM_CODE && invite === String(process.env.INKWRITERS_TEAM_CODE).trim().toUpperCase() && !(await teamKeys()).length) role = "team";
+    else throw httpErr(400, "That invite code doesn't match this email. Check the code, or leave it empty to join as a member.");
+  }
+  const key = "u" + rid(10), salt = crypto.randomBytes(16).toString("hex");
+  let data = b.data && typeof b.data === "object" ? b.data : {};
+  for (const k of STRIP) delete data[k];
+  data = await extractImages(data);
+  if (role === "team" || role === "expert") data = { onboarded: 1 };
+  await db()(`insert into users (key,email,name,pen,role,genre,pass,salt,data,prefs) values ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10::jsonb)`, [key, email, str(b.name, 120).trim(), str(b.pen, 120), role, str(b.genre, 60), hash(pw, salt), salt, JSON.stringify(data), JSON.stringify({ msgs: 1, community: 1, posts: 1, project: 1 })]);
+  if (expertId) { const x = await getDoc("expert", expertId); x.data.email = key; delete x.data.invite; await putDoc("expert", expertId, x.data, "", key); }
+  if (role === "team") { const st = (await getDoc("config", "staff"))?.data.v || []; const s = st.find(p => (p.email || "").toLowerCase() === email); if (s) { delete s.invite; s.joined = 1; await putDoc("config", "staff", { v: st }); } else { st.push({ name: str(b.name, 120), email, role: "Admin", joined: 1 }); await putDoc("config", "staff", { v: st }); } }
+  if (b.lead && typeof b.lead === "object" && /^https:\/\/(www\.)?amazon\./i.test(String(b.lead.link || ""))) await putDoc("lead", rid(10), { name: str(b.name, 120), email, link: str(b.lead.link, 500), source: "Free assessment on sign-up", at: now() });
+  if (role !== "team") await notify([key], { ukey: "", key: "" }, "Welcome to InkWriters. Start with a tour from Ink, your guide.", role === "expert" ? "xprofile" : "feed", {}, "update");
+  await bump();
+  await newSession(res, key);
+}
+async function signin(b, res) {
+  const email = str(b.email, 200).trim().toLowerCase(), pw = String(b.password || "");
+  const a = await db()(`select count(*)::int as n from attempts where email=$1 and at > now() - interval '15 minutes'`, [email]);
+  if ((a[0]?.n || 0) >= 8) throw httpErr(429, "Too many tries. Wait 15 minutes and try again.");
+  const r = await db()(`select key,pass,salt from users where email=$1`, [email]);
+  if (!r.length || !crypto.timingSafeEqual(Buffer.from(hash(pw, r[0].salt), "hex"), Buffer.from(r[0].pass, "hex"))) {
+    await db()(`insert into attempts (email) values ($1)`, [email]);
+    throw httpErr(401, "That email and password don't match.");
+  }
+  await newSession(res, r[0].key);
+}
+
+/* ---------- state ---------- */
+async function state(me) {
+  const role = me ? me.role : "guest", isTeam = role === "team";
+  const users = await db()(`select key,name,pen,role,bio,genre,photo,data from users`);
+  const acc = {};
+  acc[TEAMKEY] = { name: "InkWriters team", email: TEAMKEY, role: "team", pen: "", genre: "", bio: "", data: {} };
+  for (const u of users) {
+    if (u.role === "team") continue;
+    acc[u.key] = { name: u.name, email: u.key, role: u.role, pen: u.pen, genre: u.genre, bio: u.bio, photo: u.photo, data: isTeam ? parseJ(u.data) : {} };
+  }
+  // public books from members, so Discover and the feed can show them
+  for (const u of users) if (u.role === "author" && !isTeam) { const d = parseJ(u.data); acc[u.key].data = { books: (d.books || []).filter(b => b.public && b.approved !== 0) }; }
+
+  const [groups, members, threads, comments, votes, follows, reports, posts, pcom, likes, experts, xrev, brev, show, xchats, xmsgs, tmsgs, config] = await Promise.all(["group", "member", "thread", "comment", "vote", "follow", "report", "post", "pcomment", "like", "expert", "xreview", "breview", "show", "xchat", "xmsg", "tmsg", "config"].map(getDocs));
+  const G = groups.map(g => ({ id: g.id, ...g.data, members: members.filter(m => m.parent === g.id).map(m => m.owner), muted: me ? members.filter(m => m.parent === g.id && m.owner === me.key && m.data.muted).map(m => m.owner) : [] }));
+  const T = threads.filter(t => !t.data.hidden || isTeam || t.owner === me?.key).map(t => {
+    const tv = {}, fo = []; votes.filter(v => v.parent === t.id && !v.data.c).forEach(v => tv[v.owner] = v.data.v); follows.filter(f => f.parent === t.id).forEach(f => fo.push(f.owner));
+    const cs = comments.filter(c => c.parent === t.id).sort((a, b) => String(a.data.at).localeCompare(String(b.data.at))).map(c => { const cv = {}; votes.filter(v => v.data.c === c.id).forEach(v => cv[v.owner] = v.data.v); return { id: c.id, by: c.owner, t: c.data.t, at: c.data.at, votes: cv, hidden: c.data.hidden ? 1 : 0, reports: isTeam ? reports.filter(r => r.data.c === c.id).map(r => r.data) : [] }; });
+    return { id: t.id, ...t.data, by: t.owner, votes: tv, follow: fo, comments: cs, reports: isTeam ? reports.filter(r => r.parent === t.id && !r.data.c).map(r => r.data) : [] };
+  });
+  const P = posts.map(p => p.data).filter(p => isTeam || p.status === "published" || (p.status === "scheduled" && p.date <= now().slice(0, 10)));
+  const PC = {}; pcom.forEach(c => (PC[c.parent] = PC[c.parent] || []).push({ by: c.owner, t: c.data.t, at: c.data.at })); Object.values(PC).forEach(a => a.sort((x, y) => String(x.at).localeCompare(String(y.at))));
+  const LK = {}; likes.forEach(l => LK[l.parent] = (LK[l.parent] || 0) + 1);
+  const myLikes = me ? likes.filter(l => l.owner === me.key).map(l => l.parent) : [];
+  const X = experts.map(x => { const d = { id: x.id, ...x.data }; if (!isTeam) { delete d.invite; delete d.inviteEmail; } return d; }).filter(x => isTeam || x.visible || x.email === me?.key);
+  const XR = xrev.map(r => ({ x: r.parent, by: r.owner, ...r.data }));
+  const BR = brev.map(r => ({ book: r.parent, by: r.owner, ...r.data }));
+  const SH = show.map(s => ({ id: s.id, ...s.data })).sort((a, b) => (a.ord || 0) - (b.ord || 0));
+  // chats I'm part of
+  const XC = {};
+  for (const c of xchats) {
+    const x = experts.find(e => e.id === c.data.x); const xkey = x?.data.email;
+    const mine = me && (c.data.a === me.key || xkey === me.key);
+    if (!mine) continue;
+    XC[c.id] = { a: c.data.a, x: c.data.x, ua: c.data.ua || 0, ux: c.data.ux || 0, msgs: xmsgs.filter(m => m.parent === c.id).sort((p, q) => String(p.data.at).localeCompare(String(q.data.at))).map(m => m.data) };
+  }
+  const tm = key => tmsgs.filter(m => m.parent === key).sort((p, q) => String(p.data.at).localeCompare(String(q.data.at))).map(m => m.data);
+  if (isTeam) for (const k of Object.keys(acc)) if (k !== TEAMKEY) { const rd = (await getDoc("tread", k))?.data || {}; const L = tm(k); Object.assign(acc[k].data, { msgs: L, unread: L.filter(m => m.f === "them" && m.at > (rd.m || "")).length, teamUnread: L.filter(m => m.f === "me" && m.at > (rd.t || "")).length }); }
+  const cfg = {}; config.forEach(c => cfg[c.id] = c.data.v);
+  const out = { v: 7, rev: (await db()(`select n from rev where id=1`))[0].n, sess: me ? me.key : "", acc, groups: G, threads: T, posts: P, pcomments: PC, likes: LK, experts: X, xreviews: XR, breviews: BR, showcase: SH, xchats: XC, rules: cfg.rules || [] };
+  if (isTeam) { out.staff = (cfg.staff || []).map(s => ({ ...s })); out.perm = cfg.perm || {}; out.prod = cfg.prod || {}; out.leads = (await getDocs("lead")).map(l => ({ id: l.id, ...l.data })); out.resets = (await getDocs("reset")).map(r => ({ email: r.data.email, at: r.data.at })); }
+  if (me) {
+    const notes = (await db()(`select id,t,go,ref,kind,at,r from notes where ukey=$1 order by at desc limit 80`, [me.ukey])).map(n => ({ id: n.id, t: n.t, go: n.go, ...parseJ(n.ref), kind: n.kind, at: n.at instanceof Date ? n.at.toISOString() : n.at, d: "", r: n.r ? 1 : 0 }));
+    const mine = acc[me.key] = acc[me.key] || { name: me.name, email: me.key, role: me.role, pen: me.pen, genre: me.genre, bio: me.bio, data: {} };
+    if (me.key === TEAMKEY) { mine.name = me.name; }
+    const d = Object.assign({}, me.data); d.prefs = Object.assign({}, d.prefs, me.prefs); d.notes = notes; d.liked = myLikes;
+    if (me.role !== "team") { const rd = (await getDoc("tread", me.key))?.data || {}; const L = tm(me.key); d.msgs = L; d.unread = L.filter(m => m.f === "them" && m.at > (rd.m || "")).length; d.teamUnread = L.filter(m => m.f === "me" && m.at > (rd.t || "")).length; }
+    mine.data = d; out.me = { email: me.email, role: me.role };
+  }
+  return out;
+}
+
+/* ---------- operations ---------- */
+const need = (c, msg) => { if (!c) throw httpErr(403, msg || "You can't do that."); };
+async function op(me, o, results) {
+  const isTeam = me.role === "team", T = o.type;
+  switch (T) {
+    case "thread": {
+      need(okId(o.id)); const ex = await getDoc("thread", o.id); const t = o.t || {};
+      if (!ex) {
+        const g = await getDoc("group", t.g); need(g, "That group doesn't exist.");
+        const title = str(t.title, 200).trim(); need(title, "Give your post a title.");
+        const d = { g: t.g, title, body: str(t.body, 10000), flair: FLAIRS.includes(t.flair) ? t.flair : "Discussion", img: await extractImages(str(t.img, 3_000_000)), at: now() };
+        await putDoc("thread", o.id, d, t.g, me.key);
+        await putDoc("follow", o.id + "|" + me.key, {}, o.id, me.key);
+        if (!isTeam && !(await getDoc("member", t.g + "|" + me.key))) await putDoc("member", t.g + "|" + me.key, { muted: 0 }, t.g, me.key);
+        const ms = (await getDocs("member")).filter(m => m.parent === t.g && !m.data.muted).map(m => m.owner);
+        results.push({ notified: await notify(ms, me, (await displayName(me.key)) + " posted in " + g.data.name + ": " + title, "community", { thread: o.id }, "group", "community") });
+      } else {
+        need(ex.owner === me.key || isTeam);
+        if (t.hidden != null) ex.data.hidden = t.hidden ? 1 : 0;
+        if (isTeam && t.pin != null) ex.data.pin = t.pin ? 1 : 0;
+        if (ex.owner === me.key) { if (t.title) ex.data.title = str(t.title, 200); if (t.body != null) ex.data.body = str(t.body, 10000); }
+        await putDoc("thread", o.id, ex.data, ex.parent, ex.owner);
+      }
+      break;
+    }
+    case "comment": {
+      const t = await getDoc("thread", o.tid); need(t && !t.data.hidden, "That post isn't available."); need(okId(o.id));
+      const ex = await getDoc("comment", o.id);
+      if (!ex) {
+        const body = str(o.t, 5000).trim(); need(body, "Write a comment first.");
+        await putDoc("comment", o.id, { t: body, at: now() }, o.tid, me.key);
+        const fo = (await getDocs("follow")).filter(f => f.parent === o.tid).map(f => f.owner);
+        await putDoc("follow", o.tid + "|" + me.key, {}, o.tid, me.key);
+        const name = await displayName(me.key);
+        let n = t.owner !== me.key ? await notify([t.owner], me, name + " replied to your post \u201c" + t.data.title + "\u201d", "community", { thread: o.tid }, "reply", "community") : 0;
+        n += await notify(fo.filter(k => k !== t.owner), me, name + " also replied in \u201c" + t.data.title + "\u201d", "community", { thread: o.tid }, "reply", "community");
+        results.push({ notified: n });
+      } else { need(ex.owner === me.key || isTeam); ex.data.hidden = o.hidden ? 1 : 0; await putDoc("comment", o.id, ex.data, ex.parent, ex.owner); }
+      break;
+    }
+    case "vote": { need(await getDoc("thread", o.tid)); const v = [1, -1].includes(o.v) ? o.v : 0; const id = o.tid + "|" + (o.cid || "") + "|" + me.key; if (v) await putDoc("vote", id, { v, c: o.cid || "" }, o.tid, me.key); else await delDoc("vote", id); break; }
+    case "follow": { need(await getDoc("thread", o.tid)); const id = o.tid + "|" + me.key; o.on ? await putDoc("follow", id, {}, o.tid, me.key) : await delDoc("follow", id); break; }
+    case "report": { need(await getDoc("thread", o.tid)); await putDoc("report", rid(12), { by: me.key, why: str(o.why, 80), c: o.cid || "", at: now() }, o.tid, me.key); const g = await getDoc("group", (await getDoc("thread", o.tid)).data.g); results.push({ notified: await notify([TEAMKEY], me, "New report in " + (g ? g.data.name : "Communities") + ": " + str(o.why, 80), "moderation", {}, "group") }); break; }
+    case "member": { need(!isTeam); need(await getDoc("group", o.gid)); const id = o.gid + "|" + me.key; if (o.on) { const ex = await getDoc("member", id); await putDoc("member", id, { muted: o.muted ? 1 : ex?.data.muted ? 1 : 0 }, o.gid, me.key); } else await delDoc("member", id); break; }
+    case "like": { const id = o.pid + "|" + me.key; o.on ? await putDoc("like", id, {}, o.pid, me.key) : await delDoc("like", id); break; }
+    case "pcomment": {
+      need(okId(o.pid)); const body = str(o.t, 3000).trim(); need(body);
+      const prev = (await getDocs("pcomment")).filter(c => c.parent === o.pid).map(c => c.owner);
+      await putDoc("pcomment", rid(12), { t: body, at: now() }, o.pid, me.key);
+      const p = await getDoc("post", o.pid);
+      results.push({ notified: await notify([TEAMKEY, ...prev], me, (await displayName(me.key)) + " commented on \u201c" + (p ? p.data.title : "a post") + "\u201d", "feed", { post: o.pid }, "comment", "community") });
+      break;
+    }
+    case "xchat": { const x = await getDoc("expert", o.x); need(x && x.data.visible, "That expert isn't available."); need(x.data.email !== me.key, "This is your own profile."); const k = me.key + "|" + o.x; if (!(await getDoc("xchat", k))) { await putDoc("xchat", k, { a: me.key, x: o.x, ua: 1, ux: 0 }, "", me.key); const first = String(await displayName(me.key)).split(" ")[0]; await putDoc("xmsg", rid(14), { f: "x", t: `Hi ${first}, thanks for reaching out. Tell me about your book and what you'd like help with.`, at: now(), auto: 1 }, k, x.data.email); } break; }
+    case "xmsg": {
+      const c = await getDoc("xchat", o.k); need(c, "That chat isn't available."); const x = await getDoc("expert", c.data.x);
+      const side = c.data.a === me.key ? "a" : x && x.data.email === me.key ? "x" : ""; need(side);
+      const t = str(o.t, 5000).trim(); need(t || o.file);
+      await putDoc("xmsg", rid(14), { f: side, t, file: str(o.file, 200), at: now() }, o.k, me.key);
+      if (side === "a") { c.data.ux = (c.data.ux || 0) + 1; results.push({ notified: await notify([x.data.email], me, "New message from " + (await displayName(me.key)), x.data.email === TEAMKEY ? "inbox" : "chats", { chat: "x:" + o.k }, "chat", "msgs") }); }
+      else { c.data.ua = (c.data.ua || 0) + 1; results.push({ notified: await notify([c.data.a], me, "New message from " + x.data.name, "chats", { chat: "x:" + o.k }, "chat", "msgs") }); }
+      await putDoc("xchat", o.k, c.data, "", c.owner);
+      break;
+    }
+    case "xread": { const c = await getDoc("xchat", o.k); need(c); const x = await getDoc("expert", c.data.x); if (c.data.a === me.key) c.data.ua = 0; else if (x && x.data.email === me.key) c.data.ux = 0; else need(false); await putDoc("xchat", o.k, c.data, "", c.owner); break; }
+    case "tmsg": {
+      const member = isTeam ? o.member : me.key; need(member && member !== TEAMKEY && (await db()(`select 1 from users where key=$1`, [member])).length);
+      const t = str(o.t, 5000).trim(); need(t || o.file);
+      await putDoc("tmsg", rid(14), { f: isTeam ? "them" : "me", t, file: str(o.file, 200), at: now(), d: str(o.d, 40) }, member, me.key);
+      results.push({ notified: isTeam ? await notify([member], me, "New message from the InkWriters team", "chats", { chat: "team" }, "chat", "msgs") : await notify([TEAMKEY], me, "New message from " + (await displayName(me.key)), "inbox", { chat: "t:" + me.key }, "chat", "msgs") });
+      break;
+    }
+    case "tread": { const member = isTeam ? o.member : me.key; const ex = (await getDoc("tread", member))?.data || {}; if (isTeam) ex.t = now(); else ex.m = now(); await putDoc("tread", member, ex, "", member); break; }
+    case "xreview": {
+      const x = await getDoc("expert", o.x); need(x, "That expert isn't available."); need(x.data.email !== me.key);
+      const c = await getDoc("xchat", me.key + "|" + o.x); const replied = c && (await getDocs("xmsg")).some(m => m.parent === c.id && m.data.f === "x" && !m.data.auto);
+      need(replied, "You can review an expert after they've replied to you in a chat.");
+      const st = Math.max(1, Math.min(5, Math.round(+o.stars || 0))); const t = str(o.t, 3000).trim(); need(t.length >= 10, "Write a sentence or two about working together.");
+      const id = o.x + "|" + me.key, ex = await getDoc("xreview", id);
+      await putDoc("xreview", id, { stars: st, t, at: now(), reply: ex?.data.reply || "" }, o.x, me.key);
+      if (!ex) results.push({ notified: await notify([x.data.email], me, (await displayName(me.key)) + " left you a review", "xprofile", { expert: o.x }, "review") });
+      break;
+    }
+    case "xreply": { const x = await getDoc("expert", o.x); need(x && x.data.email === me.key); const r = await getDoc("xreview", o.x + "|" + o.by); need(r); r.data.reply = str(o.reply, 3000); await putDoc("xreview", r.id, r.data, r.parent, r.owner); await notify([o.by], me, x.data.name + " replied to your review", "experts", { expert: o.x }, "review"); break; }
+    case "breview": {
+      need(typeof o.book === "string" && o.book.length < 40); const st = Math.max(1, Math.min(5, Math.round(+o.stars || 0)));
+      const id = o.book + "|" + me.key, ex = await getDoc("breview", id);
+      await putDoc("breview", id, { stars: st, t: str(o.t, 3000), at: now() }, o.book, me.key);
+      if (!ex) { const owner = (await db()(`select key,data from users where role='author'`)).find(u => (parseJ(u.data).books || []).some(b => b.id === o.book)); if (owner && owner.key !== me.key) { const b = parseJ(owner.data).books.find(b => b.id === o.book); results.push({ notified: await notify([owner.key], me, (await displayName(me.key)) + " reviewed " + b.title, "books", {}, "review", "community") }); } }
+      break;
+    }
+    case "noteread": { const ids = (o.ids || []).filter(okId).slice(0, 200); for (const id of ids) await db()(`update notes set r=true where id=$1 and ukey=$2`, [id, me.ukey]); return; }
+    case "data": {
+      const patch = o.patch || {}; for (const k of STRIP) delete patch[k];
+      const cur = me.data; Object.assign(cur, await extractImages(patch)); for (const k of o.del || []) delete cur[k];
+      const prefs = patch.prefs ? Object.assign({}, me.prefs, patch.prefs) : me.prefs; delete cur.prefs;
+      const s = JSON.stringify(cur); if (s.length > MAXBODY) throw httpErr(413, "Your saved data is too large. Try smaller images.");
+      await db()(`update users set data=$1::jsonb, prefs=$2::jsonb where key=$3`, [s, JSON.stringify(prefs), me.ukey]); me.prefs = prefs;
+      return;
+    }
+    case "datafor": {
+      need(isTeam); const r = await db()(`select data from users where key=$1 and role<>'team'`, [o.key]); need(r.length);
+      const cur = parseJ(r[0].data), patch = o.patch || {}; for (const k of STRIP) delete patch[k];
+      const before = JSON.stringify({ stage: cur.stage, camp: cur.campaigns, rep: (cur.reports || []).length, cr: cur.creatives });
+      Object.assign(cur, await extractImages(patch));
+      await db()(`update users set data=$1::jsonb where key=$2`, [JSON.stringify(cur), o.key]);
+      if (JSON.stringify({ stage: cur.stage, camp: cur.campaigns, rep: (cur.reports || []).length, cr: cur.creatives }) !== before) results.push({ notified: await notify([o.key], me, "The InkWriters team updated your project", "home", {}, "update", "project") });
+      return;
+    }
+    case "profile": {
+      const p = o.p || {}; await db()(`update users set name=$1, pen=$2, bio=$3, genre=$4 where key=$5`, [str(p.name || me.name, 120), str(p.pen, 120), str(p.bio, 2000), str(p.genre, 60), me.ukey]); break;
+    }
+    case "password": {
+      const pw = String(o.password || ""); need(pw.length >= 8, "Use at least 8 characters for your password.");
+      const r = await db()(`select pass,salt from users where key=$1`, [me.ukey]); need(r.length && hash(String(o.current || ""), r[0].salt) === r[0].pass, "Your current password isn't right.");
+      const salt = crypto.randomBytes(16).toString("hex"); await db()(`update users set pass=$1, salt=$2 where key=$3`, [hash(pw, salt), salt, me.ukey]); await db()(`delete from sessions where ukey=$1 and token<>$2`, [me.ukey, me.token]); break;
+    }
+    /* team-only */
+    case "post": {
+      need(isTeam); need(okId(o.id)); const ex = await getDoc("post", o.id);
+      if (o.del) { await delDoc("post", o.id); break; }
+      const p = await extractImages(Object.assign({}, o.p, { id: o.id }));
+      await putDoc("post", o.id, p, "", TEAMKEY);
+      const live = x => x && (x.status === "published" || (x.status === "scheduled" && x.date <= now().slice(0, 10)));
+      if (live(p) && !live(ex?.data)) results.push({ notified: await notifyEveryone(me, "New " + String(p.type || "post").toLowerCase() + ": " + str(p.title, 200), "learn", { post: o.id }, "update", "posts") });
+      break;
+    }
+    case "expert": {
+      const ex = await getDoc("expert", o.id);
+      if (!isTeam) { need(ex && ex.data.email === me.key); const f = o.x || {}; for (const k of ["bio", "title", "spec", "services", "photo"]) if (f[k] != null) ex.data[k] = await extractImages(f[k]); await putDoc("expert", o.id, ex.data, "", ex.owner); break; }
+      need(okId(o.id));
+      if (o.del) { await delDoc("expert", o.id); break; }
+      const x = await extractImages(Object.assign({}, ex?.data || {}, o.x || {})); delete x.id;
+      if (!ex) { const em = str(o.x?.email, 200).trim().toLowerCase(); if (emailOk(em) && em !== TEAMKEY) { const u = await db()(`select key from users where email=$1`, [em]); if (u.length) { x.email = u[0].key; await db()(`update users set role='expert' where key=$1 and role<>'team'`, [u[0].key]); } else { x.inviteEmail = em; x.invite = (rid(4) + "-" + rid(4)).toUpperCase(); x.email = "pending:" + o.id; } } x.joined = x.joined || now(); if (x.visible == null) x.visible = 1; results.push({ invite: x.invite || "", email: x.inviteEmail || em }); }
+      await putDoc("expert", o.id, x, "", x.email || "");
+      if (!ex && x.visible) await notifyEveryone(me, str(x.name, 120) + " joined the InkWriters expert team", "experts", { expert: o.id }, "update", "");
+      break;
+    }
+    case "show": { need(isTeam); need(okId(o.id)); if (o.del) await delDoc("show", o.id); else await putDoc("show", o.id, await extractImages(Object.assign({}, o.s, { id: undefined }))); break; }
+    case "config": {
+      need(isTeam); need(["rules", "staff", "perm", "prod"].includes(o.k));
+      let v = o.v;
+      if (o.k === "staff") { const old = (await getDoc("config", "staff"))?.data.v || []; v = (Array.isArray(v) ? v : []).slice(0, 50).map(s => { const em = str(s.email, 200).toLowerCase(); const prev = old.find(p => (p.email || "").toLowerCase() === em); const r = { name: str(s.name, 120), email: em, role: str(s.role, 30) }; if (prev) { if (prev.invite) r.invite = prev.invite; if (prev.joined) r.joined = 1; } else if (emailOk(em)) { r.invite = (rid(4) + "-" + rid(4)).toUpperCase(); results.push({ invite: r.invite, email: em }); } return r; }); }
+      await putDoc("config", o.k, { v }); break;
+    }
+    case "lead": { need(isTeam); const l = await getDoc("lead", o.id); if (l) { Object.assign(l.data, { seen: o.seen ? 1 : 0 }); await putDoc("lead", o.id, l.data); } break; }
+    case "mod": { need(isTeam); if (o.cid) { const c = await getDoc("comment", o.cid); need(c); c.data.hidden = o.hidden ? 1 : 0; await putDoc("comment", c.id, c.data, c.parent, c.owner); } else { const t = await getDoc("thread", o.tid); need(t); t.data.hidden = o.hidden ? 1 : 0; await putDoc("thread", t.id, t.data, t.parent, t.owner); } if (o.clear) for (const r of (await getDocs("report")).filter(r => r.parent === o.tid && (r.data.c || "") === (o.cid || ""))) await delDoc("report", r.id); break; }
+    case "resetcode": { need(isTeam); const em = str(o.email, 200).toLowerCase(); const u = await db()(`select key from users where email=$1`, [em]); need(u.length, "No account uses that email."); const code = (rid(4) + "-" + rid(4)).toUpperCase(); await putDoc("reset", em, { email: em, code: hash(code, em), at: now() }); results.push({ reset: code, email: em }); break; }
+    default: throw httpErr(400, "Unknown action.");
+  }
+}
+
+/* ---------- handler ---------- */
+async function readBody(req) {
+  if (req.body && typeof req.body === "object") return req.body;
+  let s = typeof req.body === "string" ? req.body : "";
+  if (!s) { for await (const ch of req) { s += ch; if (s.length > MAXBODY) throw httpErr(413, "That's too much to send at once."); } }
+  return s ? JSON.parse(s) : {};
+}
+function send(res, code, obj, extra = {}) { res.statusCode = code; res.setHeader("Content-Type", "application/json"); res.setHeader("Cache-Control", "no-store"); for (const [k, v] of Object.entries(extra)) res.setHeader(k, v); res.end(JSON.stringify(obj)); }
+
+async function handler(req, res) {
+  try {
+    const url = new URL(req.url, "https://x");
+    await migrate();
+    if (req.method === "GET" && url.searchParams.get("img")) {
+      const d = await getDoc("img", String(url.searchParams.get("img")).slice(0, 40));
+      if (!d) { res.statusCode = 404; return res.end(); }
+      const m = /^data:(image\/[a-z+.-]+);base64,(.*)$/i.exec(d.data.d || ""); if (!m) { res.statusCode = 404; return res.end(); }
+      res.statusCode = 200; res.setHeader("Content-Type", m[1]); res.setHeader("Cache-Control", "public, max-age=31536000, immutable"); return res.end(Buffer.from(m[2], "base64"));
+    }
+    const me = await sessionUser(req);
+    if (req.method === "GET") {
+      if (url.searchParams.get("rev")) { const n = (await db()(`select n from rev where id=1`))[0].n; const un = me ? (await db()(`select count(*)::int as n from notes where ukey=$1 and r=false`, [me.ukey]))[0].n : 0; return send(res, 200, { rev: n, unread: un }); }
+      return send(res, 200, await state(me));
+    }
+    if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
+    const origin = req.headers.origin, host = req.headers["x-forwarded-host"] || req.headers.host;
+    if (origin && host && new URL(origin).host !== host) return send(res, 403, { error: "Cross-site requests aren't allowed." });
+    const b = await readBody(req);
+    if (b.a === "signup") { await signup(b, res); return send(res, 200, { ok: 1 }); }
+    if (b.a === "signin") { await signin(b, res); return send(res, 200, { ok: 1 }); }
+    if (b.a === "reset") {
+      const em = str(b.email, 200).trim().toLowerCase(), code = str(b.code, 40).trim().toUpperCase(), pw = String(b.password || "");
+      const r = await getDoc("reset", em); if (!r || r.data.code !== hash(code, em) || Date.now() - new Date(r.data.at) > 3 * 864e5) return send(res, 400, { error: "That reset code isn't right or has expired. Ask the InkWriters team for a new one." });
+      if (pw.length < 8) return send(res, 400, { error: "Use at least 8 characters for your password." });
+      const salt = crypto.randomBytes(16).toString("hex"); const u = await db()(`update users set pass=$1, salt=$2 where email=$3 returning key`, [hash(pw, salt), salt, em]);
+      await delDoc("reset", em); await db()(`delete from sessions where ukey=$1`, [u[0].key]); await newSession(res, u[0].key); return send(res, 200, { ok: 1 });
+    }
+    if (b.a === "signout") { if (me) await db()(`delete from sessions where token=$1`, [me.token]); cookie(res, "x", 0); return send(res, 200, { ok: 1 }); }
+    if (b.a === "sync") {
+      if (!me) return send(res, 401, { error: "Please sign in again." });
+      const results = [], errors = [];
+      for (const o of (b.ops || []).slice(0, 200)) { try { await op(me, o, results); } catch (e) { errors.push(e.message); } }
+      if ((b.ops || []).length) await bump();
+      await db()(`update users set seen=now() where key=$1`, [me.ukey]);
+      return send(res, 200, { ok: 1, results, errors, state: await state(await sessionUser(req)) });
+    }
+    return send(res, 400, { error: "Unknown request." });
+  } catch (e) {
+    const code = e.code && Number.isInteger(e.code) ? e.code : 500;
+    if (code === 500) console.error(e);
+    return send(res, code, { error: code === 500 ? "Something went wrong on our side. Please try again." : e.message });
+  }
+}
+module.exports = handler;
+module.exports.useDb = useDb;
+module.exports.TEAMKEY = TEAMKEY;
