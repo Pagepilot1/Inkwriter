@@ -1,0 +1,176 @@
+{
+ "posts": [
+  {
+   "id": "p1",
+   "type": "Tip",
+   "title": "Read your description out loud before you publish it",
+   "cat": "Book marketing",
+   "sum": "If you stumble while reading it, a browsing reader will skim past it.",
+   "body": "Your book description is a sales page, not a summary.\n\nRead the first two lines out loud. If they don't make you want to read the third, rewrite them as the question or problem your reader already has.\n\n- Open with the reader's problem or the story's hook\n- Keep the first paragraph under 40 words\n- End with who the book is for",
+   "by": "InkWriters Editorial Team",
+   "date": "2026-12-20",
+   "status": "published",
+   "pin": 1,
+   "cover": "/app/img/post-p1.jpg",
+   "video": ""
+  },
+  {
+   "id": "p2",
+   "type": "Article",
+   "title": "Three things to check on your Amazon page this week",
+   "cat": "Amazon KDP",
+   "sum": "Small fixes on your book page that help readers decide.",
+   "body": "Most readers decide in a few seconds. These three checks take about ten minutes.\n\n**Your cover at thumbnail size.** Shrink it next to the top books in your category. Can you still read the title?\n\n**Your categories.** Broad categories bury new books. Look for narrower ones where your book fits honestly.\n\n**Your author page.** A warm photo and a short bio that names your real experience builds trust.",
+   "by": "InkWriters Editorial Team",
+   "date": "2026-12-18",
+   "status": "published",
+   "pin": 0,
+   "cover": "/app/img/post-p2.jpg",
+   "video": ""
+  }
+ ],
+ "showcase": [
+  {
+   "id": "sc1",
+   "title": "Out of Eden's Ashes",
+   "author": "W. R. Kennedy",
+   "series": "Children of Edentide, Book 1",
+   "genre": "Fantasy",
+   "rating": 4.9,
+   "count": 30,
+   "url": "https://www.amazon.com/Out-Edens-Ashes-Children-Edentide/dp/B0HHTQ3LN5",
+   "cover": "/app/covers/sc1.jpg",
+   "asof": "2026-12-22"
+  },
+  {
+   "id": "sc2",
+   "title": "Of Mages and Makers",
+   "author": "Rel Carroll",
+   "series": "Mage Maker, Book 1",
+   "genre": "Fantasy",
+   "rating": 4.7,
+   "count": 46,
+   "url": "https://www.amazon.com/Mages-Makers-Mage-Maker-Book-ebook/dp/B0FJJQVSD1",
+   "cover": "/app/covers/sc2.jpg",
+   "asof": "2026-12-22"
+  },
+  {
+   "id": "sc3",
+   "title": "Violence & Vigilance",
+   "author": "David T. List",
+   "series": "Turesia Untamed, Book 1",
+   "genre": "Fantasy",
+   "rating": 4.6,
+   "count": 44,
+   "url": "https://www.amazon.com/Violence-Vigilance-Turesia-Untamed-Book-ebook/dp/B0C542GC78",
+   "cover": "/app/covers/sc3.jpg",
+   "asof": "2026-12-22"
+  },
+  {
+   "id": "sc4",
+   "title": "Jester",
+   "author": "Tim Carter",
+   "series": "",
+   "genre": "Fantasy",
+   "rating": 4.3,
+   "count": 44,
+   "url": "https://www.amazon.com/dp/B0F4G4C7QJ",
+   "cover": "/app/covers/sc4.jpg",
+   "asof": "2026-12-22"
+  },
+  {
+   "id": "sc5",
+   "title": "The Hallows",
+   "author": "H. L. Tinsley",
+   "series": "",
+   "genre": "Fantasy",
+   "rating": 4.4,
+   "count": 32,
+   "url": "https://www.amazon.com/Hallows-HL-Tinsley-ebook/dp/B0CW31X2X1",
+   "cover": "/app/covers/sc5.jpg",
+   "asof": "2026-12-22"
+  },
+  {
+   "id": "sc6",
+   "title": "A Light From the Nether",
+   "author": "Molly Dowd Sullivan",
+   "series": "",
+   "genre": "Fantasy romance",
+   "rating": 4.3,
+   "count": 24,
+   "url": "https://www.amazon.com/dp/B0F676BLHY",
+   "cover": "/app/covers/sc6.jpg",
+   "asof": "2026-12-22"
+  },
+  {
+   "id": "sc7",
+   "title": "The Honorable Con",
+   "author": "Michele C. Shaw",
+   "series": "The Obscura Saga",
+   "genre": "Fantasy",
+   "rating": 4.2,
+   "count": 7,
+   "url": "https://www.amazon.com/Honorable-Obscura-Saga-Book-ebook/dp/B0F8PGQRFN",
+   "cover": "/app/covers/sc7.jpg",
+   "asof": "2026-12-22"
+  },
+  {
+   "id": "sc8",
+   "title": "Carrion Saints",
+   "author": "Hiyodori",
+   "series": "A Sapphic Fantasy Romance",
+   "genre": "Fantasy romance",
+   "rating": 4.7,
+   "count": 104,
+   "url": "https://www.amazon.com/Carrion-Saints-Sapphic-Fantasy-Romance-ebook/dp/B0DS55MJPX",
+   "cover": "/app/covers/sc8.jpg",
+   "asof": "2026-12-22"
+  },
+  {
+   "id": "sc9",
+   "title": "Dogged",
+   "author": "Michael R. Fletcher",
+   "series": "The Obsidian Path",
+   "genre": "Fantasy",
+   "rating": 4.4,
+   "count": 165,
+   "url": "https://www.amazon.com/Audible-Dogged-The-Obsidian-Path/dp/B0GY23KMSH",
+   "cover": "/app/covers/sc9.jpg",
+   "asof": "2026-12-22"
+  },
+  {
+   "id": "sc10",
+   "title": "No More Levels",
+   "author": "Benjamin Barreth",
+   "series": "A Standalone LitRPG Adventure",
+   "genre": "LitRPG",
+   "rating": 4.6,
+   "count": 301,
+   "url": "https://www.amazon.com/No-More-Levels-Standalone-Adventure-ebook/dp/B0FHFDYLN3",
+   "cover": "/app/covers/sc10.jpg",
+   "asof": "2026-12-22"
+  }
+ ],
+ "experts": [
+  {
+   "id": "x1",
+   "name": "Israel Oni",
+   "email": "team@inkwriters.co",
+   "title": "Founder and Publishing Intelligence Strategist",
+   "spec": [
+    "Reverse-Market Method",
+    "Amazon positioning",
+    "Book marketing strategy"
+   ],
+   "services": [
+    "Book Growth Assessment",
+    "Author Market Intelligence",
+    "Launch & Reader Acquisition"
+   ],
+   "bio": "Israel Oni founded InkWriters to help independent authors improve book discoverability, reach relevant readers and build sustainable sales. With over five years of experience in digital marketing, creative strategy and conversion optimization, Israel developed InkWriters' reverse-engineering methodology, which turns market research into growth strategies for authors.",
+   "photo": "/app/img/israel-oni.jpg",
+   "visible": 1,
+   "joined": "2026-12-19T22:48:36.731Z"
+  }
+ ]
+}

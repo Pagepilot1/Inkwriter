@@ -1,0 +1,7 @@
+{
+  "name": "inkwriters-site",
+  "private": true,
+  "description": "InkWriters website and the Author Hub app. The site is static; api/ holds the app server.",
+  "engines": { "node": ">=20" },
+  "dependencies": { "@neondatabase/serverless": "^1.2.2" }
+}
