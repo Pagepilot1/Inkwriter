@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">InkWriters</string>
+    <string name="title_activity_main">InkWriters</string>
+    <string name="package_name">co.inkwriters.app</string>
+    <string name="custom_url_scheme">co.inkwriters.app</string>
+</resources>
