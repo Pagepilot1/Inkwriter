@@ -1,5 +1,20 @@
 User-agent: *
 Allow: /
 
+# Search and AI answer engines are welcome to read and cite the site
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: GPTBot
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: Applebot
+User-agent: DuckAssistBot
+Allow: /
+
 # Sitemap
 Sitemap: https://www.inkwriters.co/sitemap.xml
