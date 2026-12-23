@@ -39,6 +39,7 @@ async function migrate() {
 function httpErr(code, msg) { const e = new Error(msg); e.code = code; return e; }
 const now = () => new Date().toISOString();
 const rid = (n = 9) => crypto.randomBytes(n).toString("base64url").replace(/[-_]/g, "").slice(0, n).toLowerCase() || "x" + Date.now();
+const okKey = s => typeof s === "string" && /^u[a-z0-9]{1,24}$/i.test(s);
 const okId = s => typeof s === "string" && /^[a-z0-9]{1,24}$/i.test(s);
 const str = (v, max) => String(v == null ? "" : v).slice(0, max);
 const hash = (pw, salt) => crypto.scryptSync(pw, salt, 64).toString("hex");
@@ -76,6 +77,7 @@ async function notify(recipients, me, t, go, ref = {}, kind = "", pref = "") {
     for (const u of list) {
       if (!u || sent.has(u) || u === me.ukey || (k === TEAMKEY && me.key === TEAMKEY)) continue;
       const r = await db()(`select prefs from users where key=$1`, [u]); if (!r.length) continue;
+      if (me.key && (await db()(`select 1 from docs where coll='block' and id=$1`, [u + "|" + me.key])).length) continue;
       const p = parseJ(r[0].prefs); if (pref && p[pref] === 0) continue;
       await db()(`insert into notes (id,ukey,t,go,ref,kind,at,r) values ($1,$2,$3,$4,$5::jsonb,$6,now(),false)`, [rid(12), u, str(t, 300), go, JSON.stringify(ref), kind]);
       sent.add(u);
@@ -199,13 +201,14 @@ async function state(me) {
 
   const [groups, members, threads, comments, votes, follows, reports, posts, pcom, likes, experts, xrev, brev, show, xchats, xmsgs, tmsgs, config] = await Promise.all(["group", "member", "thread", "comment", "vote", "follow", "report", "post", "pcomment", "like", "expert", "xreview", "breview", "show", "xchat", "xmsg", "tmsg", "config"].map(getDocs));
   const G = groups.map(g => ({ id: g.id, ...g.data, members: members.filter(m => m.parent === g.id).map(m => m.owner), muted: me ? members.filter(m => m.parent === g.id && m.owner === me.key && m.data.muted).map(m => m.owner) : [] }));
-  const T = threads.filter(t => !t.data.hidden || isTeam || t.owner === me?.key).map(t => {
+  const BL = me && !isTeam ? new Set((await db()(`select parent from docs where coll='block' and owner=$1`, [me.key])).map(r => r.parent)) : new Set();
+  const T = threads.filter(t => (!t.data.hidden || isTeam || t.owner === me?.key) && !BL.has(t.owner)).map(t => {
     const tv = {}, fo = []; votes.filter(v => v.parent === t.id && !v.data.c).forEach(v => tv[v.owner] = v.data.v); follows.filter(f => f.parent === t.id).forEach(f => fo.push(f.owner));
-    const cs = comments.filter(c => c.parent === t.id).sort((a, b) => String(a.data.at).localeCompare(String(b.data.at))).map(c => { const cv = {}; votes.filter(v => v.data.c === c.id).forEach(v => cv[v.owner] = v.data.v); return { id: c.id, by: c.owner, t: c.data.t, at: c.data.at, votes: cv, hidden: c.data.hidden ? 1 : 0, reports: isTeam ? reports.filter(r => r.data.c === c.id).map(r => r.data) : [] }; });
+    const cs = comments.filter(c => c.parent === t.id && !BL.has(c.owner)).sort((a, b) => String(a.data.at).localeCompare(String(b.data.at))).map(c => { const cv = {}; votes.filter(v => v.data.c === c.id).forEach(v => cv[v.owner] = v.data.v); return { id: c.id, by: c.owner, t: c.data.t, at: c.data.at, votes: cv, hidden: c.data.hidden ? 1 : 0, reports: isTeam ? reports.filter(r => r.data.c === c.id).map(r => r.data) : [] }; });
     return { id: t.id, ...t.data, by: t.owner, votes: tv, follow: fo, comments: cs, reports: isTeam ? reports.filter(r => r.parent === t.id && !r.data.c).map(r => r.data) : [] };
   });
   const P = posts.map(p => p.data).filter(p => isTeam || p.status === "published" || (p.status === "scheduled" && p.date <= now().slice(0, 10)));
-  const PC = {}; pcom.forEach(c => (PC[c.parent] = PC[c.parent] || []).push({ by: c.owner, t: c.data.t, at: c.data.at })); Object.values(PC).forEach(a => a.sort((x, y) => String(x.at).localeCompare(String(y.at))));
+  const PC = {}; pcom.filter(c => !BL.has(c.owner)).forEach(c => (PC[c.parent] = PC[c.parent] || []).push({ by: c.owner, t: c.data.t, at: c.data.at })); Object.values(PC).forEach(a => a.sort((x, y) => String(x.at).localeCompare(String(y.at))));
   const LK = {}; likes.forEach(l => LK[l.parent] = (LK[l.parent] || 0) + 1);
   const myLikes = me ? likes.filter(l => l.owner === me.key).map(l => l.parent) : [];
   const X = experts.map(x => { const d = { id: x.id, ...x.data }; if (!isTeam) { delete d.invite; delete d.inviteEmail; } return d; }).filter(x => isTeam || x.visible || x.email === me?.key);
@@ -232,6 +235,7 @@ async function state(me) {
     const d = Object.assign({}, me.data); d.prefs = Object.assign({}, d.prefs, me.prefs); d.notes = notes; d.liked = myLikes;
     if (me.role !== "team") { const rd = (await getDoc("tread", me.key))?.data || {}; const L = tm(me.key); d.msgs = L; d.unread = L.filter(m => m.f === "them" && m.at > (rd.m || "")).length; d.teamUnread = L.filter(m => m.f === "me" && m.at > (rd.t || "")).length; }
     mine.data = d; out.me = { email: me.email, role: me.role };
+    out.blocked = [...BL].map(k => ({ key: k, name: acc[k] ? (acc[k].pen || acc[k].name) : "A member" }));
   }
   return out;
 }
@@ -345,6 +349,12 @@ async function op(me, o, results) {
       if (JSON.stringify({ stage: cur.stage, camp: cur.campaigns, rep: (cur.reports || []).length, cr: cur.creatives }) !== before) results.push({ notified: await notify([o.key], me, "The InkWriters team updated your project", "home", {}, "update", "project") });
       return;
     }
+    case "block": {
+      need(!isTeam && okKey(o.key) && o.key !== me.key && o.key !== TEAMKEY, "You can't block that account.");
+      need((await db()(`select 1 from users where key=$1`, [o.key])).length, "That member no longer exists.");
+      if (o.on) await putDoc("block", me.key + "|" + o.key, { at: now() }, o.key, me.key); else await delDoc("block", me.key + "|" + o.key);
+      break;
+    }
     case "profile": {
       const p = o.p || {}; await db()(`update users set name=$1, pen=$2, bio=$3, genre=$4 where key=$5`, [str(p.name || me.name, 120), str(p.pen, 120), str(p.bio, 2000), str(p.genre, 60), me.ukey]); break;
     }
@@ -388,6 +398,37 @@ async function op(me, o, results) {
   }
 }
 
+/* ---------- account deletion (required by the App Store and Google Play) ---------- */
+async function deleteAccount(me, b, res) {
+  if (!me) throw httpErr(401, "Sign in first.");
+  const r = await db()(`select pass,salt,role,email from users where key=$1`, [me.ukey]);
+  if (!r.length) throw httpErr(404, "That account no longer exists.");
+  if (hash(String(b.password || ""), r[0].salt) !== r[0].pass) throw httpErr(403, "That password isn't right.");
+  const q = db(), k = me.ukey;
+  if (r[0].role === "team") {
+    if ((await teamKeys()).length <= 1) throw httpErr(409, "You're the only team admin. Invite another team member before you delete this account.");
+    const st = (await getDoc("config", "staff"))?.data.v || []; await putDoc("config", "staff", { v: st.filter(p => (p.email || "").toLowerCase() !== r[0].email) });
+  } else {
+    const mine = await q(`select coll,id from docs where owner=$1`, [k]);
+    const threads = mine.filter(d => d.coll === "thread").map(d => d.id);
+    const experts = mine.filter(d => d.coll === "expert").map(d => d.id);
+    for (const t of threads) await q(`delete from docs where coll in ('comment','vote','follow','report') and parent=$1`, [t]);
+    for (const x of experts) { await q(`delete from docs where coll='xreview' and parent=$1`, [x]); for (const c of await q(`select id from docs where coll='xchat' and id like $1`, ["%|" + x])) { await q(`delete from docs where coll='xmsg' and parent=$1`, [c.id]); await q(`delete from docs where coll='xchat' and id=$1`, [c.id]); } }
+    for (const c of await q(`select id from docs where coll='xchat' and id like $1`, [k + "|%"])) await q(`delete from docs where coll='xmsg' and parent=$1`, [c.id]);
+    await q(`delete from docs where coll in ('tmsg') and parent=$1`, [k]);
+    await q(`delete from docs where coll='tread' and id=$1`, [k]);
+    await q(`delete from docs where coll='lead' and data->>'email'=$1`, [r[0].email]);
+    await q(`delete from docs where owner=$1`, [k]);
+  }
+  await q(`delete from docs where coll='block' and parent=$1`, [k]);
+  await q(`delete from notes where ukey=$1`, [k]);
+  await q(`delete from sessions where ukey=$1`, [k]);
+  await q(`delete from attempts where email=$1`, [r[0].email]);
+  await q(`delete from users where key=$1`, [k]);
+  await bump();
+  cookie(res, "x", 0);
+}
+
 /* ---------- handler ---------- */
 async function readBody(req) {
   if (req.body && typeof req.body === "object") return req.body;
@@ -425,6 +466,7 @@ async function handler(req, res) {
       const salt = crypto.randomBytes(16).toString("hex"); const u = await db()(`update users set pass=$1, salt=$2 where email=$3 returning key`, [hash(pw, salt), salt, em]);
       await delDoc("reset", em); await db()(`delete from sessions where ukey=$1`, [u[0].key]); await newSession(res, u[0].key); return send(res, 200, { ok: 1 });
     }
+    if (b.a === "deleteaccount") { await deleteAccount(me, b, res); return send(res, 200, { ok: 1 }); }
     if (b.a === "signout") { if (me) await db()(`delete from sessions where token=$1`, [me.token]); cookie(res, "x", 0); return send(res, 200, { ok: 1 }); }
     if (b.a === "sync") {
       if (!me) return send(res, 401, { error: "Please sign in again." });
