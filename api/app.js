@@ -122,6 +122,22 @@ async function newSession(res, ukey) {
 }
 const emailOk = e => typeof e === "string" && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) && e.length < 200;
 
+/* ---------- team alert email on new sign-ups (optional: needs RESEND_API_KEY) ---------- */
+const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+async function emailTeam(subject, rows) {
+  const keyApi = process.env.RESEND_API_KEY; if (!keyApi) return false;
+  const to = (process.env.INKWRITERS_ALERT_EMAIL || "info@inkwriters.co").split(",").map(x => x.trim()).filter(Boolean);
+  const from = process.env.INKWRITERS_ALERT_FROM || "InkWriters App <onboarding@resend.dev>";
+  const text = rows.map(([k, v]) => k + ": " + v).join("\n") + "\n\nSee them in the app: https://www.inkwriters.co/app/#authors";
+  const html = '<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;font-size:15px;color:#1c1b22"><p style="font-size:17px;font-weight:600">' + esc(subject) + '</p><table cellpadding="6" style="border-collapse:collapse">' + rows.map(([k, v]) => '<tr><td style="color:#6b6878">' + esc(k) + '</td><td>' + esc(v) + '</td></tr>').join("") + '</table><p><a href="https://www.inkwriters.co/app/#authors" style="color:#5b3fd6">Open the team view</a></p></div>';
+  const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 5000);
+  try {
+    const r = await fetch("https://api.resend.com/emails", { method: "POST", signal: ac.signal, headers: { Authorization: "Bearer " + keyApi, "Content-Type": "application/json" }, body: JSON.stringify({ from, to, subject, text, html }) });
+    if (!r.ok) console.error("alert email failed", r.status, (await r.text()).slice(0, 300));
+    return r.ok;
+  } catch (e) { console.error("alert email error", e.message); return false; } finally { clearTimeout(tm); }
+}
+
 async function signup(b, res) {
   const email = str(b.email, 200).trim().toLowerCase(), pw = String(b.password || "");
   if (!str(b.name, 120).trim()) throw httpErr(400, "Enter your name.");
@@ -149,6 +165,10 @@ async function signup(b, res) {
   if (role === "team") { const st = (await getDoc("config", "staff"))?.data.v || []; const s = st.find(p => (p.email || "").toLowerCase() === email); if (s) { delete s.invite; s.joined = 1; await putDoc("config", "staff", { v: st }); } else { st.push({ name: str(b.name, 120), email, role: "Admin", joined: 1 }); await putDoc("config", "staff", { v: st }); } }
   if (b.lead && typeof b.lead === "object" && /^https:\/\/(www\.)?amazon\./i.test(String(b.lead.link || ""))) await putDoc("lead", rid(10), { name: str(b.name, 120), email, link: str(b.lead.link, 500), source: "Free assessment on sign-up", at: now() });
   if (role !== "team") await notify([key], { ukey: "", key: "" }, "Welcome to InkWriters. Start with a tour from Ink, your guide.", role === "expert" ? "xprofile" : "feed", {}, "update");
+  const who = str(b.name, 120).trim(), label = { author: "author", reader: "reader", expert: "expert", team: "team member" }[role];
+  await notify([TEAMKEY], { ukey: key, key }, "New " + label + " joined: " + who, role === "expert" ? "texperts" : role === "team" ? "team" : "authors", { member: key }, "update");
+  const hasLead = b.lead && typeof b.lead === "object" && /^https:\/\/(www\.)?amazon\./i.test(String(b.lead.link || ""));
+  await emailTeam("New " + label + " on InkWriters: " + who, [["Name", who], ["Pen name", str(b.pen, 120) || "None"], ["Email", email], ["Joined as", label], ["Genre", str(b.genre, 60) || "Not given"], ["Amazon link", hasLead ? str(b.lead.link, 500) : "None"], ["Time", new Date().toUTCString()]]);
   await bump();
   await newSession(res, key);
 }
