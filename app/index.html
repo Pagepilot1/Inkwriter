@@ -708,6 +708,11 @@ h1{font-size:clamp(28px,3.2vw,36px)}
 @keyframes pulse{50%{opacity:.45;transform:scale(.94)}}
 .invcode{font-family:ui-monospace,Menlo,monospace;font-size:28px;letter-spacing:.12em;text-align:center;background:var(--card2);border-radius:14px;padding:16px;margin:16px 0;user-select:all}
 details.inv{margin:4px 0 14px}details.inv summary{cursor:pointer;color:var(--goldt);font-weight:600;min-height:36px;display:flex;align-items:center}
+.btn.danger{background:#b3261e;color:#fff;border-color:#b3261e}
+.btn.danger:disabled{opacity:.6}
+.legal a{color:var(--goldt)}
+.joinbox .btn.ghost,.coach .btn.ghost,.ptop .btn.ghost{background:transparent}
+.inapp [data-act="toolsTab"],.inapp [data-act="cart"],.inapp [data-tab="tools"],.inapp [data-cart],.inapp #cartCnt{display:none!important}
 </style>
 </head>
 <body>
@@ -738,7 +743,7 @@ details.inv{margin:4px 0 14px}details.inv summary{cursor:pointer;color:var(--gol
     <nav id="pnav" aria-label="Site"></nav><div class="spacer"></div>
     <div class="act"><button class="icon pmenu" id="pmenu" aria-label="Menu" style="display:none;background:transparent;border-color:#ffffff33;color:#f5efe3"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-grid"/></svg></button><button class="btn ghost" data-pgo="signin">Sign in</button><button class="btn gold" data-pgo="join">Get started</button></div></header>
   <main id="pview"></main>
-  <footer class="pfoot"><div class="pin" style="display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between"><div><b style="color:#f5efe3;font-family:var(--serif);font-size:20px">InkWriters Author Hub</b><p style="margin-top:6px;max-width:46ch">Book marketing and author growth. Authors keep their KDP accounts and royalties.</p></div><div><p>info@inkwriters.co · +1 (319) 535-5796</p><p style="margin-top:6px"><a href="https://www.inkwriters.co/refund-policy.html" target="_blank" rel="noopener">Refund policy</a> · <a href="https://www.inkwriters.co/" target="_blank" rel="noopener">inkwriters.co</a></p></div></div></footer>
+  <footer class="pfoot"><div class="pin" style="display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between"><div><b style="color:#f5efe3;font-family:var(--serif);font-size:20px">InkWriters Author Hub</b><p style="margin-top:6px;max-width:46ch">Book marketing and author growth. Authors keep their KDP accounts and royalties.</p></div><div><p>info@inkwriters.co · +1 (319) 535-5796</p><p style="margin-top:6px"><a href="https://www.inkwriters.co/refund-policy.html" target="_blank" rel="noopener">Refund policy</a> · <a href="https://www.inkwriters.co/privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="https://www.inkwriters.co/terms.html" target="_blank" rel="noopener">Terms</a> · <a href="https://www.inkwriters.co/" target="_blank" rel="noopener">inkwriters.co</a></p></div></div></footer>
 </div>
 <div class="coach" id="coach" role="dialog" aria-label="Tour"></div>
 <button class="fab" id="fab" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-spark"/></svg><span>Ask Ink</span></button>
@@ -1125,7 +1130,7 @@ function books(){
  </div>
  <div class="sec card"><div class="sech"><h3>Shared files</h3><label class="btn ghost" style="margin:0" for="upl">${ic("i-clip")}Upload a file</label><input type="file" id="upl" hidden multiple></div>
   <div>${S.files.map((f,i)=>`<div class="filerow"><span class="fi">${ic("i-file")}</span><div style="flex:1"><b style="font-weight:600;overflow-wrap:anywhere">${esc(f.n)}</b><div class="muted small">Shared ${esc(f.d)}</div></div><button class="btn link" data-rmfile="${i}">Remove</button></div>`).join("")||`<div class="empty small">No files yet.</div>`}</div>
-  <p class="hint">In this preview, files stay on your device. Nothing is uploaded.</p></div>
+  <p class="hint">Only the file names are listed here. To share the files themselves, email them to info@inkwriters.co.</p></div>
  ${bookExtras(b)}`;
 }
 function rankChart(b){
@@ -1226,7 +1231,7 @@ function profile(){
    ${isTeam()?"":`<div class="row"><div class="t"><b>Welcome tour</b><span>See the introduction again</span></div><button class="btn ghost" data-act="tour">Replay</button></div>`}
    <div class="row"><div class="t"><b>Reset preview</b><span>Put all sample data back, for every account</span></div><button class="btn ghost" data-act="reset">Reset</button></div>
    <div class="row"><div class="t"><b>Sign out</b><span>${esc(U.email)}</span></div><button class="btn ghost" data-act="signout">${ic("i-out")}Sign out</button></div>
-   <p class="hint" style="margin-top:14px">Prototype. Real sign-in, payments and notifications connect after approval.</p></div>
+   <div class="row"><div class="t"><b>Delete account</b><span>Remove your account and everything you added</span></div><button class="btn ghost" data-act="delaccount">Delete</button></div><p class="hint legal" style="margin-top:14px"><a href="/privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="/delete-account.html" target="_blank" rel="noopener">Account deletion</a> · <a href="/terms.html" target="_blank" rel="noopener">Terms</a></p></div>
  </div>`;
 }
 
@@ -1265,7 +1270,7 @@ const GOALS=["Get discovered on Amazon","Turn page visitors into buyers","Plan a
 function assessment(){
  const d=S.draft,st=d.step||0;if(d.title==null&&book())d.title=book().title;
  const v=k=>esc(d[k]??(k==="name"?U.name:k==="email"?U.email:""));
- if(d.sent){const r=S.requests.at(-1);return`<div class="formcard card" style="margin:0 auto;text-align:center;padding:40px 24px"><div class="ring" style="margin:0 auto 18px;width:96px;height:96px">${ringSVG(100,96,8)}<b style="font-size:30px;color:var(--sage)">${ic("i-ok")}</b></div><h2>Request saved</h2><p class="muted" style="margin:10px auto 22px;max-width:44ch">Your Book Growth Assessment request for <b>${esc(r?.title)}</b> is saved. In the live app it goes straight to the team, who reply within two business days.</p><p class="hint" style="margin-bottom:18px">Preview only: nothing was sent.</p><div class="pills" style="justify-content:center"><button class="btn" data-go="home">Back to home</button><button class="btn ghost" data-act="newreq">Start another</button></div></div>`}
+ if(d.sent){const r=S.requests.at(-1);return`<div class="formcard card" style="margin:0 auto;text-align:center;padding:40px 24px"><div class="ring" style="margin:0 auto 18px;width:96px;height:96px">${ringSVG(100,96,8)}<b style="font-size:30px;color:var(--sage)">${ic("i-ok")}</b></div><h2>Request saved</h2><p class="muted" style="margin:10px auto 22px;max-width:44ch">Your Book Growth Assessment request for <b>${esc(r?.title)}</b> is saved and shared with the InkWriters team, who reply within two business days.</p><div class="pills" style="justify-content:center"><button class="btn" data-go="home">Back to home</button><button class="btn ghost" data-act="newreq">Start another</button></div></div>`}
  let body="";
  if(st===0)body=`<h2>Your book</h2><p class="muted" style="margin:6px 0 20px">Tell us what you're working with.</p>
   <div class="fgrid"><div class="f"><label for="a-title">Book title</label><input type="text" id="a-title" data-d="title" value="${v("title")}" required></div>
@@ -1494,7 +1499,7 @@ async function askAI(q){q=(q||"").trim();if(!q||aiBusy)return;const sample=await
  const box=$("#aiBox");if(!box)return;if(box.querySelector("p.muted"))box.innerHTML="";
  const me=document.createElement("div");me.className="m me";me.textContent=q;box.appendChild(me);$("#aiIn").value="";
  const out=document.createElement("div");out.className="m them";out.textContent="Thinking...";box.appendChild(out);$("#sheetBody").scrollTop=1e6;
- if(!sample){out.textContent="The assistant works when the app is opened inside Claude. In the live app it's built in for every author.";return}
+ if(!sample){out.textContent="AI answers aren't switched on yet. For help with your book now, message the InkWriters team from Chats.";return}
  const b=book(),ctx=`You are InkWriters AI, the assistant inside the InkWriters Author Hub, a book marketing and author growth platform. Help the author with practical, honest book-marketing advice in plain English. Never promise sales, rankings or bestseller status. Never suggest fake or paid reviews or anything against Amazon's rules. Keep answers short and usable, with short paragraphs or a short list. If something needs the InkWriters team, say so.
 Author: ${U.pen||U.name}. ${S.ob?.challenge?"Biggest challenge: "+S.ob.challenge+".":""}
 ${b?`Book: "${b.title}"${b.sub?": "+b.sub:""}. Genre: ${b.genre||"not given"}. Description: ${b.desc||"not given"}. Keywords: ${b.kw.filter(Boolean).join("; ")||"none yet"}. Comparable titles: ${b.comps.map(c=>c.t+" by "+c.a).join("; ")||"none yet"}.`:"No book added yet."}
@@ -1665,7 +1670,7 @@ function inkAct(a){if(a==="later"){S.ink.push({f:"me",t:"Maybe later",at:new Dat
 async function askInk(q){q=(q||"").trim();if(!q)return;S.ink.push({f:"me",t:q,at:new Date().toISOString()});save();route();
  const box=$("#waM"),out=document.createElement("div");out.className="wb them";out.textContent="Ink is typing...";box?.appendChild(out);if(box)box.scrollTop=box.scrollHeight;
  const sample=await (window.claude?.use?.("sample")||Promise.resolve(null)).catch(()=>null);
- if(!sample){inkSay("I answer questions when the app is opened inside Claude. In the live app I'm built in for every member. Meanwhile, the tour and every page work as normal.",[["Start the tour","tour:0"]]);save();return route()}
+ if(!sample){inkSay("I can't answer typed questions yet. I can take you on the tour, and the InkWriters team answers in Chats.",[["Start the tour","tour:0"]]);save();return route()}
  const b=book?.(),ctx=`You are Ink, the friendly AI guide inside InkWriters, a book marketing platform and community for authors and readers. Help with practical, honest book-marketing advice and with using the app (feed, communities, experts, chats, Discover books, Academy, Services, Market intelligence, Creative studio, Campaigns). Never promise sales or rankings. Never suggest fake or paid reviews or anything against Amazon's rules. Keep answers short, warm and in plain English. Suggest the InkWriters team or an expert when a human is needed.
 Member: ${U.pen||U.name}, a ${U.role}. ${S.ob?.challenge?"Biggest challenge: "+S.ob.challenge+".":""}
 ${b?`Book: "${b.title}"${b.sub?": "+b.sub:""}. Genre: ${b.genre||"not given"}. Description: ${b.desc||"not given"}.`:""}`;
@@ -2262,6 +2267,22 @@ function thelp(){return`<h1>Member help</h1><p class="muted" style="margin:6px 0
 after.thelp=()=>{$("#rcF").onsubmit=async e=>{e.preventDefault();try{const r=await api({a:"sync",ops:[{type:"resetcode",email:$("#rcE").value.trim()}]});applyState(r.state);if(r.errors?.length)return toast(r.errors[0]);(r.results||[]).forEach(x=>x.reset&&resetSheet(x.email,x.reset));route()}catch(x){toast(x.message)}}};
 TEAMR.push("thelp");ROUTES.thelp=thelp;NAV_T.find(g=>g[0]==="Admin")[1].push(["thelp","Member help","i-shield"]);
 addEventListener("hashchange",()=>{if(LIVE)setTimeout(poll,30)});
+/* account deletion: Profile > Delete account, or inkwriters.co/app/#deleteaccount */
+function delSheet(){sheet("Delete your account",`<p class="muted" style="margin:0 0 12px">This removes your InkWriters account, your profile, your books and tools, your posts and replies, your chats and your reviews. It can't be undone.</p><form id="delF" novalidate><div class="f"><label for="delP">Type your password to confirm</label><input type="password" id="delP" autocomplete="current-password" required></div><p class="err" id="delErr" role="alert"></p><button class="btn danger" style="width:100%;margin-top:6px">Delete my account</button></form>`);$("#delF").onsubmit=async e=>{e.preventDefault();const b=$("#delF button");b.disabled=true;try{await api({a:"deleteaccount",password:$("#delP").value});LIVE=false;U=null;S=PS;closeSheet();location.hash="feed";await boot();toast("Your account was deleted")}catch(x){$("#delErr").textContent=x.message;b.disabled=false}}}
+document.addEventListener("click",e=>{const a=e.target.closest('[data-act="delaccount"]');if(!a)return;e.preventDefault();e.stopPropagation();delSheet()},true);
+function delDeep(){if(location.hash!=="#deleteaccount")return;if(U){location.hash="profile";setTimeout(delSheet,60)}else{location.hash="signin";setTimeout(()=>toast("Sign in, then open Profile and choose Delete account"),300)}}
+addEventListener("hashchange",delDeep);setTimeout(delDeep,1200);
+/* block a member (offered with every report); blocked members' posts and replies are hidden for you */
+document.addEventListener("click",e=>{const f=e.target.closest("[data-flag]");if(!f||!U||isTeam())return;const p=f.dataset.flag.split("|");setTimeout(()=>{const t=DB.threads.find(x=>x.id===p[1]);const o=p[0]==="c"?t?.comments.find(c=>c.id===p[2]):t;if(!o||o.by===me()||o.by==="team@inkwriters.co"||!DB.acc[o.by])return;const n=who(o.by).n;const ft=$("#sheetFoot");if(!ft||$("#blkGo"))return;ft.hidden=false;ft.insertAdjacentHTML("beforeend",`<button class="btn ghost" style="width:100%;margin-top:8px" id="blkGo">Block ${esc(n)}</button>`);$("#blkGo").onclick=async()=>{try{const r=await api({a:"sync",ops:[{type:"block",key:o.by,on:1}]});if(r.errors?.length)return toast(r.errors[0]);applyState(r.state);closeSheet();route();toast("You won't see "+n+"'s posts or replies now")}catch(x){toast(x.message)}}},40)},true);
+const profile_v7=profile;profile=function(){let h=profile_v7();const B=DB.blocked||[];if(B.length)h=h.replace('<div class="row"><div class="t"><b>Delete account</b>',`<div class="row"><div class="t"><b>Blocked members</b><span>You don't see their posts or replies</span></div></div>${B.map(b=>`<div class="row"><div class="t"><b>${esc(b.name)}</b></div><button class="btn ghost" data-unblock="${esc(b.key)}">Unblock</button></div>`).join("")}<div class="row"><div class="t"><b>Delete account</b>`);return h};ROUTES.profile=profile;
+document.addEventListener("click",async e=>{const u=e.target.closest("[data-unblock]");if(!u)return;e.preventDefault();e.stopPropagation();try{const r=await api({a:"sync",ops:[{type:"block",key:u.dataset.unblock,on:0}]});applyState(r.state);route();toast("Unblocked")}catch(x){toast(x.message)}},true);
+/* store app (iPhone and Android): plans and membership pricing are arranged with the team, not sold in the app */
+const INAPP=/InkWritersApp/.test(navigator.userAgent);
+if(INAPP){document.documentElement.classList.add("inapp");pricing=function(pub){return`<h2>${pub?"Membership":"Your plan"}</h2><div class="card" style="margin-top:10px"><p class="muted" style="margin:0">Plans and services are arranged directly with the InkWriters team. Message the team in Chats, or email info@inkwriters.co.</p></div>`};for(const N of [NAV_A,NAV_R,NAV_G])for(const g of N)if(Array.isArray(g[1]))g[1]=g[1].filter(x=>x[0]!=="pricing");}
+/* terms and privacy notice on sign-up */
+const pJoin_v7=pJoin;pJoin=function(){let h=pJoin_v7();if(h.includes("Create my account")&&!h.includes('class="hint legal"')){const i=h.lastIndexOf("</form>");if(i>0)h=h.slice(0,i)+'<p class="hint legal" style="margin-top:12px">By creating an account you agree to the <a href="/terms.html" target="_blank" rel="noopener">Terms of use</a> and <a href="/privacy.html" target="_blank" rel="noopener">Privacy policy</a>.</p>'+h.slice(i)}return h};if(typeof PUB!=="undefined"&&PUB.join)PUB.join=pJoin;
+/* store apps: digital resource kits are not sold in the iPhone and Android apps */
+if(INAPP){const tools_v7=tools;tools=function(){const h=tools_v7();const i=h.indexOf('<div class="sec card"><div class="sech"><h3>Your resource kits');return (i>0?h.slice(0,i):h).replace(", and the resource kits you've ordered.",".")};ROUTES.tools=tools;if(S&&S.tab==="tools")S.tab="all";}
 
 boot();
 }
