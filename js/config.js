@@ -21,7 +21,7 @@ window.INKWRITERS = {
   /* ---- Contact (replace with your real details) ------------------------ */
   contact: {
     email: "info@inkwriters.co",
-    phone: "+1 (316) 394-5488",
+    phone: "+1 (319) 535-5796",
     // Timezone / availability note shown on the contact page
     availability:
       "We reply to every enquiry within two business days. Book Growth Assessments are reviewed personally, no autoresponder-only replies.",
