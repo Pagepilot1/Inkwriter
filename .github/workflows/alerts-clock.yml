@@ -1,0 +1,14 @@
+name: Morning alerts clock
+# Once an hour, asks the app to send each member's morning question once it's past 8 AM where they live.
+# The app also does this whenever anyone opens it, so this only makes sure quiet hours aren't missed.
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: curl -fsS --max-time 60 "https://www.inkwriters.co/api/app?tick=1"
