@@ -726,6 +726,7 @@ details.inv{margin:4px 0 14px}details.inv summary{cursor:pointer;color:var(--gol
 .tdprompt{display:grid;gap:3px;text-align:left;width:100%;background:var(--card2,var(--bg));border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:inherit;font:inherit}
 .tdprompt b{font-size:16px}.tdtip{margin:0;font-size:14px;color:var(--soft)}.tdtip b{color:var(--ink)}
 .tdalert{display:grid;gap:4px;padding:12px 14px;border-radius:12px;background:var(--card2,var(--bg));border:1px dashed var(--gold)}.tdalert span{font-size:14px;color:var(--soft)}.tdalert .pills{margin-top:6px}
+.askal{display:grid;gap:10px;text-align:center}.askal .askic{font-size:40px;line-height:1}.askal ol{text-align:left;margin:0;padding-left:20px;display:grid;gap:6px}
 </style>
 </head>
 <body>
@@ -2354,6 +2355,25 @@ let tzSent=false;const applyState_v8=applyState;applyState=function(st){applySta
   if(PUSH_OK&&Notification.permission==="granted"&&S.prefs.push!==0)pushSub(true).then(sub=>sub&&sendSub(sub,1)).catch(()=>{})}
  if(!U)tzSent=false;try{if("setAppBadge" in navigator){lastUnread>0?navigator.setAppBadge(lastUnread):navigator.clearAppBadge()}}catch(e){}};
 const signOut_v8=signOut;signOut=async function(){try{if(PUSH_OK&&Notification.permission==="granted"){const sub=await pushSub(false);if(sub){await sendSub(sub,0).catch(()=>{});await sub.unsubscribe().catch(()=>{})}}}catch(e){}return signOut_v8()};
+/* ================= ask for alerts like any app: a pop-up after sign-up and on first open ================= */
+const ASK_KEY="iw-alerts-asked",ASK_GAP=3*864e5;let askedThisVisit=false,askTries=0,askTimer=0;
+const askedRecently=()=>{try{return Date.now()-Number(localStorage.getItem(ASK_KEY)||0)<ASK_GAP}catch(e){return false}};
+const markAsked=()=>{try{localStorage.setItem(ASK_KEY,String(Date.now()))}catch(e){}};
+function alertsAskKind(){if(!U||INAPP)return"";if(IS_IOS&&!STANDALONE)return"ios";if(!PUSH_OK)return"";if(Notification.permission==="default")return"ask";return""}
+function maybeAskAlerts(){if(askedThisVisit||!U)return;const k=alertsAskKind();if(!k||askedRecently())return;
+ const busy=$("#scrim")?.classList.contains("open")||$("#coach")?.classList.contains("on")||/^(join|signin|forgot)/.test(location.hash.slice(1));
+ if(busy){if(!askTimer&&askTries++<40)askTimer=setTimeout(()=>{askTimer=0;maybeAskAlerts()},3000);return}
+ askedThisVisit=true;markAsked();
+ if(k==="ios")sheet("Get alerts on your iPhone",`<div class="askal"><div class="askic" aria-hidden="true">🔔</div><p>InkWriters can alert you when an expert or the team messages you, someone replies, and each morning's question arrives.</p><ol><li>Tap the <b>Share</b> button at the bottom of Safari.</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open InkWriters from your Home Screen and tap <b>Allow</b> when it asks.</li></ol></div>`,`<button class="btn gold" data-askal-close style="width:100%">Got it</button>`,true);
+ else sheet("Turn on notifications?",`<div class="askal"><div class="askic" aria-hidden="true">🔔</div><p>Get a notification when an expert or the team messages you, when someone replies to you, and for each morning's question.</p><p class="small muted">You can change this any time in Profile.</p></div>`,`<div class="pills" style="width:100%"><button class="btn gold" data-askal-allow style="flex:1">Allow notifications</button><button class="btn ghost" data-askal-close>Not now</button></div>`,true)}
+document.addEventListener("click",e=>{if(e.target.closest("[data-askal-allow]")){e.preventDefault();e.stopPropagation();closeSheet();enablePush();return}
+ if(e.target.closest("[data-askal-close]")){e.preventDefault();e.stopPropagation();closeSheet()}},true);
+const applyState_v9=applyState;applyState=function(st){const was=!!U;applyState_v9(st);if(U&&!askedThisVisit&&!askTimer){if(!was)askTries=0;askTimer=setTimeout(()=>{askTimer=0;maybeAskAlerts()},1200)}};
+/* the first load sets the signed-in member after applyState runs, so repeat the signed-in steps once boot finishes */
+const boot_v5_alerts=boot_v5;boot_v5=function(){const r=boot_v5_alerts.apply(this,arguments);try{if(U)applyState_after()}catch(e){}return r};
+function applyState_after(){if(!tzSent){tzSent=true;const tz=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){return""}})();if(tz&&S.prefs?.tz!==tz)api({a:"sync",ops:[{type:"tz",tz}]}).catch(()=>{});
+  if(PUSH_OK&&Notification.permission==="granted"&&S.prefs.push!==0)pushSub(true).then(sub=>sub&&sendSub(sub,1)).catch(()=>{})}
+ if(!askedThisVisit&&!askTimer)askTimer=setTimeout(()=>{askTimer=0;maybeAskAlerts()},1200)}
 
 boot();
 }
