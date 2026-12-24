@@ -398,6 +398,74 @@ async function op(me, o, results) {
   }
 }
 
+/* ---------- daily community prompt and weekly wins thread ---------- */
+// One prompt a day, rotating through the groups. Created by the first request of the day (UTC),
+// so no scheduler is needed. Only that group's members get an alert.
+const PROMPTS = [
+  ["g18", "What's one thing you wish you'd known before your first book?", "Share one lesson, big or small, for authors who are just starting."],
+  ["g6", "Share the first line of your book", "Post your opening line. Others can say what it makes them want to know."],
+  ["g4", "What are you reading this week?", "Tell us the book, and one thing you like about it so far."],
+  ["g2", "What's your biggest Amazon KDP question right now?", "Categories, keywords, A+ Content, pricing: ask it here and the team and other authors will help."],
+  ["g3", "What's your next launch date, and what's left to do?", "Say when your book comes out and the one task you're working on this week."],
+  ["g15", "Post your cover and ask one question about it", "Share your cover and the one thing you want feedback on."],
+  ["g7", "Describe your world in one sentence", "One sentence that tells a reader what makes your setting different."],
+  ["g8", "What's your favourite trope to write, and why?", "Tell us the trope and the book you're using it in."],
+  ["g9", "How do you plant a twist without giving it away?", "Share a technique that works for you, or ask for help with one."],
+  ["g10", "Who is your book for, in one sentence?", "Name the reader and the problem your book solves for them."],
+  ["g16", "What's one marketing step you'll take this week?", "A newsletter, a post, an ad test: say it here, then check back to say how it went."],
+  ["g1", "What made you decide to tell your story?", "Share the moment you knew you had to write it."],
+  ["g12", "What change do you want readers to make after your book?", "Describe the one change, and the first step your book gives them."],
+  ["g11", "Which verse or idea started your book?", "Share the idea at the heart of your book and why it matters to you."],
+  ["g5", "What age is your reader, and what do they love right now?", "Tell us your reader's age and something they can't stop talking about."],
+  ["g13", "Share a short poem or a few lines you're proud of", "Keep it short, and say what you'd like feedback on."],
+  ["g17", "Looking for beta readers? Describe your book in two lines", "Genre, length and what you'd like feedback on. Readers can reply to offer."],
+  ["g20", "What's one book video idea you could film today?", "Describe a reel or TikTok idea for your book in one or two lines."],
+  ["g14", "Have you made an audiobook? What did you learn?", "Narrator, AI voice or your own voice: share what worked."],
+  ["g19", "Which fantasy book would you recommend to a new reader?", "Name it and say who would love it."],
+  ["g18", "Where are you stuck right now?", "Writing, publishing or marketing: say where you're stuck and ask for one idea."],
+  ["g6", "What's the hardest scene you've written?", "Tell us what made it hard and how you got through it."],
+  ["g2", "Which keyword or category change made a difference for you?", "Share what you changed and what happened after."],
+  ["g16", "What's one promotion that didn't work, and what you learned?", "Honest lessons help everyone save time and money."],
+  ["g4", "Which book did you finish in one sitting?", "Name it and say what kept you turning pages."],
+  ["g3", "Share a win from this week, however small", "A new review, a finished chapter, a sale: tell us."],
+  ["g10", "What's the one idea from your book people quote back to you?", "Share it, and how you use it in talks or client work."],
+  ["g15", "Back-cover text check: post your first two lines", "If the first two lines don't pull a reader in, others can suggest a fix."],
+];
+const dayNum = d => Math.floor(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) / 864e5);
+function isoWeek(d) {
+  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day);
+  const y = t.getUTCFullYear(), w = Math.ceil(((t - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7);
+  return y + "w" + String(w).padStart(2, "0");
+}
+let dailyDone = "";
+async function createOnce(coll, id, data, parent, owner) {
+  if ((await db()(`select 1 from docs where coll=$1 and id=$2`, [coll, id])).length) return false;
+  const r = await db()(`insert into docs (coll,id,parent,owner,data,at) values ($1,$2,$3,$4,$5::jsonb,now()) on conflict (coll,id) do nothing returning id`, [coll, id, parent, owner, JSON.stringify(data)]);
+  return r.length > 0;
+}
+async function ensureDaily(when = new Date()) {
+  const key = when.toISOString().slice(0, 10);
+  if (dailyDone === key) return;
+  const team = { ukey: "", key: TEAMKEY };
+  const n = dayNum(when), [g, title, body] = PROMPTS[n % PROMPTS.length];
+  const id = "dp" + key.replace(/-/g, "");
+  if (await getDoc("group", g) && await createOnce("thread", id, { g, by: TEAMKEY, title, body, flair: "Discussion", at: when.toISOString(), daily: 1 }, g, TEAMKEY)) {
+    const ms = (await getDocs("member")).filter(m => m.parent === g).map(m => m.owner);
+    const gd = await getDoc("group", g);
+    await notify(ms, team, "Today's question in " + gd.data.name + ": " + title, "community", { thread: id }, "group", "community");
+    await bump();
+  }
+  const wk = isoWeek(when), wid = "ww" + wk;
+  if (await createOnce("thread", wid, { g: "g3", by: TEAMKEY, title: "Wins of the week", body: "Share a win from this week, however small: a finished chapter, a new review, a sale, a brave post. Cheer each other on in the replies.", flair: "Win", at: when.toISOString(), pin: 1, weekly: 1 }, "g3", TEAMKEY)) {
+    for (const t of await db()(`select id,data from docs where coll='thread' and id like 'ww%' and id<>$1`, [wid])) { const d = parseJ(t.data); if (d.pin) { d.pin = 0; await db()(`update docs set data=$1::jsonb where coll='thread' and id=$2`, [JSON.stringify(d), t.id]); } }
+    const ms = (await getDocs("member")).filter(m => m.parent === "g3").map(m => m.owner);
+    await notify(ms, team, "This week's wins thread is open in Launch club", "community", { thread: wid }, "group", "community");
+    await bump();
+  }
+  dailyDone = key;
+}
+
 /* ---------- account deletion (required by the App Store and Google Play) ---------- */
 async function deleteAccount(me, b, res) {
   if (!me) throw httpErr(401, "Sign in first.");
@@ -442,6 +510,7 @@ async function handler(req, res) {
   try {
     const url = new URL(req.url, "https://x");
     await migrate();
+    try { await ensureDaily(); } catch (e) { console.error("daily prompt", e.message); }
     if (req.method === "GET" && url.searchParams.get("img")) {
       const d = await getDoc("img", String(url.searchParams.get("img")).slice(0, 40));
       if (!d) { res.statusCode = 404; return res.end(); }
@@ -486,3 +555,5 @@ async function handler(req, res) {
 module.exports = handler;
 module.exports.useDb = useDb;
 module.exports.TEAMKEY = TEAMKEY;
+module.exports.ensureDaily = ensureDaily;
+module.exports._resetDaily = () => { dailyDone = ""; };
