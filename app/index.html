@@ -725,6 +725,7 @@ details.inv{margin:4px 0 14px}details.inv summary{cursor:pointer;color:var(--gol
 .tdcheck{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}.tdcheck .f{flex:1;min-width:90px;margin:0}.tdcheck input{width:100%}.tdcheck .btn{flex:none}
 .tdprompt{display:grid;gap:3px;text-align:left;width:100%;background:var(--card2,var(--bg));border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:inherit;font:inherit}
 .tdprompt b{font-size:16px}.tdtip{margin:0;font-size:14px;color:var(--soft)}.tdtip b{color:var(--ink)}
+.tdalert{display:grid;gap:4px;padding:12px 14px;border-radius:12px;background:var(--card2,var(--bg));border:1px dashed var(--gold)}.tdalert span{font-size:14px;color:var(--soft)}.tdalert .pills{margin-top:6px}
 </style>
 </head>
 <body>
@@ -1224,7 +1225,7 @@ function profile(){
   ${isTeam()?"":`<div class="f"><label for="pGenre">Main genre</label><select id="pGenre">${["",...GENRES].map(g=>`<option ${g===U.genre?"selected":""} value="${g}">${g||"Choose one"}</option>`).join("")}</select></div>`}
   <button class="btn">Save changes</button></form>
  ${isTeam()?`<div class="card"><h3>Team tools</h3><p class="muted small" style="margin:8px 0 14px">Post blogs, tips and videos in Studio. Authors see them in Learn and on their home screen.</p><button class="btn gold" data-go="studio">Open Studio</button></div>`:
- `<div class="card"><h3 style="margin-bottom:6px">Notifications</h3>${tg("project","Project updates","Stage changes and new deliverables")}${tg("msgs","Messages","When someone messages you")}${tg("community","Communities","New posts in groups you've joined and replies to posts you follow")}${tg("posts","New posts and tips","When the team publishes something")}${tg("email","Email","Copies of important updates")}${tg("push","Push notifications","On this device, once the app is installed")}${tg("offers","Offers","Occasional package offers")}
+ `<div class="card"><h3 style="margin-bottom:6px">Notifications</h3>${tg("project","Project updates","Stage changes and new deliverables")}${tg("msgs","Messages","When someone messages you")}${tg("community","Communities","New posts in groups you've joined and replies to posts you follow")}${tg("posts","New posts and tips","When the team publishes something")}${tg("push","Push notifications","On this device, once the app is installed")}
   <h3 style="margin:22px 0 6px">Display</h3><div class="row"><div class="t"><b>Larger text</b><span>Easier reading on small screens</span></div><span class="tog"><input type="checkbox" id="bigText" ${S.big?"checked":""} aria-label="Larger text"><i></i></span></div></div>`}
  </div>
  ${isTeam()?"":`<div class="sec grid g2"><div class="card"><h3 style="margin-bottom:6px">Orders and requests</h3>
@@ -2153,7 +2154,7 @@ const API="/api/app";
 let LIVE=false,SNAP=null,syncing=false,again=false,lastRev=0,lastUnread=0,pollT=null,JOINPW="";
 const clone=o=>JSON.parse(JSON.stringify(o??null));
 const J=o=>JSON.stringify(o??null);
-async function api(body){const r=await fetch(API,{method:body?"POST":"GET",headers:body?{"Content-Type":"application/json"}:{},credentials:"same-origin",body:body?JSON.stringify(body):undefined});let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.error||"Something went wrong. Please try again.");return j}
+async function api(body){const r=await fetch(body?API:API+"?ld="+today(),{method:body?"POST":"GET",headers:body?{"Content-Type":"application/json"}:{},credentials:"same-origin",body:body?JSON.stringify(body):undefined});let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.error||"Something went wrong. Please try again.");return j}
 function applyState(st){const keep={v6:1,scv:2};DB=Object.assign({groups:[],threads:[],posts:[],pcomments:{},likes:{},experts:[],xreviews:[],breviews:[],showcase:[],xchats:{},rules:[],staff:[],perm:{},prod:{},leads:[]},st,keep);
  (DB.groups||[]).forEach(g=>{g.members=g.members||[];g.muted=g.muted||[]});
  U=DB.sess?DB.acc[DB.sess]:null;S=U?U.data:PS;if(U&&U.role==="team")U.name=U.name||"InkWriters team";
@@ -2304,7 +2305,7 @@ function streakNow(){const s=S.streak||{};if(s.last===today()||s.last===yday())r
 function markDay(){const s=S.streak=S.streak||{n:0,best:0,days:[]};const t=today();if(s.last===t)return false;s.n=s.last===yday()?(s.n||0)+1:1;s.last=t;s.best=Math.max(s.best||0,s.n);s.days=[...(s.days||[]),t].slice(-60);return true}
 function todayTask(){const isA=U.role==="author";if(isA){const t=(S.todos||[]).find(x=>!x.done);if(t)return{k:"todo",id:t.id,t:t.t,s:t.s};const b=book();if(b&&b.launch){const d=daysTo(b.launch),ph=LAUNCH.find(([a,z])=>d<=a&&d>=z);if(ph){const i=ph[3].findIndex(x=>!(b.lt||[]).includes(x));if(i>=0)return{k:"launch",t:ph[3][i],s:"From your launch plan for "+b.title}}}}
  const L=isA?DAILY_TASKS:[["Read for twenty minutes","Then log your pages below."],["Save a book you'd like to read next","Discover has books from InkWriters authors."],["Leave a kind, honest review for a book you finished","Authors read every one."],["Reply in Readers' corner","Tell others what you're reading."]];const x=L[dayIdx()%L.length];return{k:"daily",t:x[0],s:x[1]}}
-function todayPrompt(){return (DB.threads||[]).filter(t=>t.daily&&!t.hidden).sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0]}
+function todayPrompt(){const mine=(DB.threads||[]).find(t=>t.id==="dp"+today().replace(/-/g,"")&&!t.hidden);if(mine)return mine;return (DB.threads||[]).filter(t=>!t.day||t.day<=today()).filter(t=>t.daily&&!t.hidden).sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0]}
 function todayCard(){if(!U||!["author","reader"].includes(U.role))return"";const isA=U.role==="author",tk=todayTask(),done=(S.today||{})[today()]||{},n=streakNow(),b=book(),pr=todayPrompt(),g=pr&&DB.groups.find(x=>x.id===pr.g);
  const dots=[...Array(7)].map((_,i)=>{const d=parseD(today());d.setDate(d.getDate()-6+i);const k=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");return`<i class="${(S.streak?.days||[]).includes(k)?"on":""}" title="${k}"></i>`}).join("");
  return`<section class="card today" aria-label="Today"><div class="tdh"><div><span class="eyebrow2">Today</span><h3>${new Date().toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"})}</h3></div><div class="streak" aria-label="${n}-day streak"><b>${n}</b><span>day${n===1?"":"s"} in a row</span><div class="dots">${dots}</div></div></div>
@@ -2324,6 +2325,35 @@ document.addEventListener("click",e=>{const a=e.target.closest("[data-tdtask]");
 const feed_v7=feed;feed=function(){const h=feed_v7();const c=todayCard();if(!c)return h;const i=h.indexOf('<div class="stories"');return i>0?h.slice(0,i)+c+h.slice(i):c+h};ROUTES.feed=feed;
 const home_v7=home;home=function(){const h=home_v7();const c=todayCard();if(!c)return h;const i=h.indexOf('</section>');return i>0?h.slice(0,i+10)+'<div class="sec">'+c+'</div>'+h.slice(i+10):c+h};ROUTES.home=home;
 {const r0=after.feed,r1=after.home;after.feed=function(){r0&&r0.apply(this,arguments);afterToday()};after.home=function(){r1&&r1.apply(this,arguments);afterToday()}}
+/* ================= alerts on this phone or computer (Web Push), time zone, app badge ================= */
+const PUSH_OK=("serviceWorker" in navigator)&&("PushManager" in window)&&("Notification" in window)&&!INAPP;
+const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const STANDALONE=!!(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;
+const b64u=s=>{const p="=".repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from([...b].map(c=>c.charCodeAt(0)))};
+async function pushSub(create){const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();if(!sub&&create){const k=(await fetch(API+"?vapid=1").then(r=>r.json())).key;sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(k)})}return sub}
+async function sendSub(sub,on){await api({a:"sync",ops:[{type:"push",sub:sub.toJSON(),on:on?1:0,ua:navigator.userAgent.slice(0,120)}]})}
+async function enablePush(){if(!PUSH_OK)return false;const p=await Notification.requestPermission();if(p!=="granted"){toast(p==="denied"?"Alerts are blocked. Turn them on in your browser's settings for inkwriters.co":"Alerts are still off");keepScroll(route);return false}
+ try{const sub=await pushSub(true);await sendSub(sub,1);S.prefs.push=1;save();keepScroll(route);toast("Alerts are on for this device");return true}catch(e){toast("Alerts couldn't be turned on on this device");return false}}
+async function disablePush(){try{const sub=PUSH_OK&&await pushSub(false);if(sub){await sendSub(sub,0).catch(()=>{});await sub.unsubscribe()}}catch(e){}S.prefs.push=0;save();toast("Alerts are off on this device")}
+function alertsRow(){if(!U||INAPP)return"";const later=(()=>{try{return localStorage.getItem("iw-alerts-later")}catch(e){return""}})();if(later===today())return"";
+ if(IS_IOS&&!STANDALONE)return`<div class="tdalert"><b>Get alerts on your iPhone</b><span>Tap the Share button, choose Add to Home Screen, then open InkWriters from your Home Screen and turn on alerts.</span><button class="btn link" data-alerts-later>Not now</button></div>`;
+ if(!PUSH_OK)return"";const p=Notification.permission;if(p==="granted"&&S.prefs.push!==0)return"";
+ if(p==="denied")return`<div class="tdalert"><b>Alerts are blocked on this device</b><span>Allow notifications for inkwriters.co in your browser's site settings to get messages and replies.</span><button class="btn link" data-alerts-later>Not now</button></div>`;
+ return`<div class="tdalert"><b>Get alerts for messages and replies</b><span>We'll let you know when an expert or the team replies, and each morning's question.</span><div class="pills"><button class="btn gold" data-alerts-on>Turn on alerts</button><button class="btn link" data-alerts-later>Not now</button></div></div>`}
+const todayCard_v8=todayCard;todayCard=function(){const h=todayCard_v8();return h?h.replace(/<\/section>$/,alertsRow()+"</section>"):h};
+document.addEventListener("click",e=>{if(e.target.closest("[data-alerts-on]")){e.preventDefault();e.stopPropagation();enablePush();return}
+ if(e.target.closest("[data-alerts-later]")){e.preventDefault();e.stopPropagation();try{localStorage.setItem("iw-alerts-later",today())}catch(x){}keepScroll(route)}},true);
+document.addEventListener("change",e=>{const t=e.target;if(!t.matches||!t.matches('input[data-pref="push"]'))return;e.stopPropagation();if(t.checked){enablePush().then(ok=>{if(!ok)t.checked=false})}else disablePush()},true);
+const profile_v8=profile;profile=function(){let h=profile_v8();
+ const on=PUSH_OK&&Notification.permission==="granted"&&S.prefs.push!==0;
+ h=h.replace(/<div class="row"><div class="t"><b>Push notifications<\/b><span>On this device, once the app is installed<\/span><\/div><span class="tog"><input type="checkbox" id="pref-push" data-pref="push" (checked)?/,()=>`<div class="row"><div class="t"><b>Alerts on this device</b><span>${INAPP?"Coming with the next app update":IS_IOS&&!STANDALONE?"Add InkWriters to your Home Screen first":!PUSH_OK?"This browser can't show alerts":"Messages, replies and updates, even when the app is closed"}</span></div><span class="tog"><input type="checkbox" id="pref-push" data-pref="push" ${on?"checked":""} ${!PUSH_OK||(IS_IOS&&!STANDALONE)?"disabled":""}`).replace(`aria-label="Push notifications"`,`aria-label="Alerts on this device"`);
+ if(!isTeam()&&!h.includes('data-pref="daily"')){const pr=S.prefs||{};h=h.replace('<div class="row"><div class="t"><b>Alerts on this device</b>',`<div class="row"><div class="t"><b>Morning reminder</b><span>Today's question at 8 AM your time</span></div><span class="tog"><input type="checkbox" id="pref-daily" data-pref="daily" ${pr.daily!==0?"checked":""} aria-label="Morning reminder"><i></i></span></div><div class="row"><div class="t"><b>Alerts on this device</b>`)}
+ return h};ROUTES.profile=profile;
+/* time zone and re-subscribing, once per session after sign-in; app icon badge */
+let tzSent=false;const applyState_v8=applyState;applyState=function(st){applyState_v8(st);if(U&&!tzSent){tzSent=true;const tz=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){return""}})();if(tz&&S.prefs?.tz!==tz)api({a:"sync",ops:[{type:"tz",tz}]}).catch(()=>{});
+  if(PUSH_OK&&Notification.permission==="granted"&&S.prefs.push!==0)pushSub(true).then(sub=>sub&&sendSub(sub,1)).catch(()=>{})}
+ if(!U)tzSent=false;try{if("setAppBadge" in navigator){lastUnread>0?navigator.setAppBadge(lastUnread):navigator.clearAppBadge()}}catch(e){}};
+const signOut_v8=signOut;signOut=async function(){try{if(PUSH_OK&&Notification.permission==="granted"){const sub=await pushSub(false);if(sub){await sendSub(sub,0).catch(()=>{});await sub.unsubscribe().catch(()=>{})}}}catch(e){}return signOut_v8()};
 
 boot();
 }
