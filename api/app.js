@@ -68,10 +68,37 @@ async function extractImages(v) {
   return v;
 }
 
+/* ---------- phone and computer alerts (Web Push) ---------- */
+// The server makes its own VAPID key pair on first use and keeps it in the database, so there is nothing to set up.
+let _vapid = null, _wp = null;
+async function vapid() {
+  if (_vapid) return _vapid;
+  let d = await getDoc("secret", "vapid");
+  if (!d) { const k = require("web-push").generateVAPIDKeys(); await createOnce("secret", "vapid", { pub: k.publicKey, priv: k.privateKey }, "", ""); d = await getDoc("secret", "vapid"); }
+  _vapid = d.data; return _vapid;
+}
+async function webpush() {
+  if (_wp) return _wp;
+  const w = require("web-push"), k = await vapid();
+  w.setVapidDetails("mailto:info@inkwriters.co", k.pub, k.priv); _wp = w; return w;
+}
+let pushSender = null; // tests replace this
+async function sendPush(ukey, t, go, ref) {
+  const subs = await db()(`select id,data from docs where coll='push' and owner=$1`, [ukey]);
+  if (!subs.length) return;
+  const unread = (await db()(`select count(*)::int as n from notes where ukey=$1 and r=false`, [ukey]))[0]?.n || 0;
+  const payload = JSON.stringify({ title: "InkWriters", body: str(t, 200), go: go || "feed", ref: ref || {}, badge: unread });
+  const send = pushSender || (async (sub, body) => (await webpush()).sendNotification(sub, body, { TTL: 86400, urgency: "high" }));
+  await Promise.all(subs.map(async s => {
+    try { await send(parseJ(s.data).sub, payload); }
+    catch (e) { if (e && (e.statusCode === 404 || e.statusCode === 410)) await delDoc("push", s.id); else console.error("push", e && (e.statusCode || e.message)); }
+  }));
+}
+
 /* ---------- notifications: only the people involved ---------- */
 async function teamKeys() { return (await db()(`select key from users where role='team'`)).map(r => r.key); }
 async function notify(recipients, me, t, go, ref = {}, kind = "", pref = "") {
-  const sent = new Set();
+  const sent = new Set(), pushes = [];
   for (let k of recipients) {
     const list = k === TEAMKEY ? await teamKeys() : [k];
     for (const u of list) {
@@ -81,8 +108,10 @@ async function notify(recipients, me, t, go, ref = {}, kind = "", pref = "") {
       const p = parseJ(r[0].prefs); if (pref && p[pref] === 0) continue;
       await db()(`insert into notes (id,ukey,t,go,ref,kind,at,r) values ($1,$2,$3,$4,$5::jsonb,$6,now(),false)`, [rid(12), u, str(t, 300), go, JSON.stringify(ref), kind]);
       sent.add(u);
+      if (p.push !== 0) pushes.push(sendPush(u, t, go, ref).catch(e => console.error("push", e.message)));
     }
   }
+  await Promise.race([Promise.all(pushes), new Promise(r => setTimeout(r, 8000))]);
   return sent.size;
 }
 async function notifyEveryone(me, t, go, ref, kind, pref) {
@@ -335,6 +364,7 @@ async function op(me, o, results) {
     case "data": {
       const patch = o.patch || {}; for (const k of STRIP) delete patch[k];
       const cur = me.data; Object.assign(cur, await extractImages(patch)); for (const k of o.del || []) delete cur[k];
+      if (patch.prefs) for (const k of ["tz", "dq", "ww"]) delete patch.prefs[k];
       const prefs = patch.prefs ? Object.assign({}, me.prefs, patch.prefs) : me.prefs; delete cur.prefs;
       const s = JSON.stringify(cur); if (s.length > MAXBODY) throw httpErr(413, "Your saved data is too large. Try smaller images.");
       await db()(`update users set data=$1::jsonb, prefs=$2::jsonb where key=$3`, [s, JSON.stringify(prefs), me.ukey]); me.prefs = prefs;
@@ -348,6 +378,19 @@ async function op(me, o, results) {
       await db()(`update users set data=$1::jsonb where key=$2`, [JSON.stringify(cur), o.key]);
       if (JSON.stringify({ stage: cur.stage, camp: cur.campaigns, rep: (cur.reports || []).length, cr: cur.creatives }) !== before) results.push({ notified: await notify([o.key], me, "The InkWriters team updated your project", "home", {}, "update", "project") });
       return;
+    }
+    case "push": {
+      const sub = o.sub || {}, ep = String(sub.endpoint || "");
+      need(/^https:\/\/[^\s]{10,900}$/.test(ep) && sub.keys && typeof sub.keys.p256dh === "string" && typeof sub.keys.auth === "string", "That alert subscription isn't valid.");
+      const id = crypto.createHash("sha256").update(ep).digest("hex").slice(0, 24);
+      if (o.on === 0) { const ex = await getDoc("push", id); if (ex && ex.owner === me.ukey) await delDoc("push", id); }
+      else await putDoc("push", id, { sub: { endpoint: ep, keys: { p256dh: str(sub.keys.p256dh, 200), auth: str(sub.keys.auth, 100) } }, at: now(), ua: str(o.ua, 120) }, "", me.ukey);
+      break;
+    }
+    case "tz": {
+      const tz = str(o.tz, 60); try { new Intl.DateTimeFormat("en", { timeZone: tz }); } catch (e) { need(false, "Unknown time zone."); }
+      const r = await db()(`select prefs from users where key=$1`, [me.ukey]); const p = parseJ(r[0]?.prefs); if (p.tz !== tz) { p.tz = tz; await db()(`update users set prefs=$1::jsonb where key=$2`, [JSON.stringify(p), me.ukey]); }
+      break;
     }
     case "block": {
       need(!isTeam && okKey(o.key) && o.key !== me.key && o.key !== TEAMKEY, "You can't block that account.");
@@ -438,32 +481,71 @@ function isoWeek(d) {
   const y = t.getUTCFullYear(), w = Math.ceil(((t - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7);
   return y + "w" + String(w).padStart(2, "0");
 }
-let dailyDone = "";
 async function createOnce(coll, id, data, parent, owner) {
   if ((await db()(`select 1 from docs where coll=$1 and id=$2`, [coll, id])).length) return false;
   const r = await db()(`insert into docs (coll,id,parent,owner,data,at) values ($1,$2,$3,$4,$5::jsonb,now()) on conflict (coll,id) do nothing returning id`, [coll, id, parent, owner, JSON.stringify(data)]);
   return r.length > 0;
 }
-async function ensureDaily(when = new Date()) {
-  const key = when.toISOString().slice(0, 10);
-  if (dailyDone === key) return;
-  const team = { ukey: "", key: TEAMKEY };
-  const n = dayNum(when), [g, title, body] = PROMPTS[n % PROMPTS.length];
-  const id = "dp" + key.replace(/-/g, "");
-  if (await getDoc("group", g) && await createOnce("thread", id, { g, by: TEAMKEY, title, body, flair: "Discussion", at: when.toISOString(), daily: 1 }, g, TEAMKEY)) {
-    const ms = (await getDocs("member")).filter(m => m.parent === g).map(m => m.owner);
-    const gd = await getDoc("group", g);
-    await notify(ms, team, "Today's question in " + gd.data.name + ": " + title, "community", { thread: id }, "group", "community");
-    await bump();
+const okDay = k => typeof k === "string" && /^\d{4}-\d{2}-\d{2}$/.test(k) && !isNaN(Date.parse(k + "T00:00:00Z"));
+const dayFrom = k => new Date(k + "T00:00:00Z");
+// Each member sees the question for their own local date, so the thread for a date is made by the
+// first member whose day it is. Dates within a day either side of UTC are accepted.
+const madeDays = new Set();
+async function ensureDaily(key = new Date().toISOString().slice(0, 10), ref = new Date()) {
+  if (!okDay(key)) return;
+  const diff = Math.round((dayFrom(key) - dayFrom(ref.toISOString().slice(0, 10))) / 864e5);
+  if (diff < -1 || diff > 1 || madeDays.has(key)) return;
+  const when = dayFrom(key), [g, title, body] = PROMPTS[dayNum(when) % PROMPTS.length];
+  const id = "dp" + key.replace(/-/g, ""), at = new Date().toISOString();
+  let changed = false;
+  if (await getDoc("group", g) && await createOnce("thread", id, { g, by: TEAMKEY, title, body, flair: "Discussion", at, daily: 1, day: key }, g, TEAMKEY)) changed = true;
+  const wid = "ww" + isoWeek(when);
+  if (await createOnce("thread", wid, { g: "g3", by: TEAMKEY, title: "Wins of the week", body: "Share a win from this week, however small: a finished chapter, a new review, a sale, a brave post. Cheer each other on in the replies.", flair: "Win", at, pin: 1, weekly: 1 }, "g3", TEAMKEY)) {
+    for (const t of await db()(`select id,data from docs where coll='thread' and id like 'ww%' and id<>$1`, [wid])) { const d = parseJ(t.data); if (d.pin && t.id < wid) { d.pin = 0; await db()(`update docs set data=$1::jsonb where coll='thread' and id=$2`, [JSON.stringify(d), t.id]); } }
+    changed = true;
   }
-  const wk = isoWeek(when), wid = "ww" + wk;
-  if (await createOnce("thread", wid, { g: "g3", by: TEAMKEY, title: "Wins of the week", body: "Share a win from this week, however small: a finished chapter, a new review, a sale, a brave post. Cheer each other on in the replies.", flair: "Win", at: when.toISOString(), pin: 1, weekly: 1 }, "g3", TEAMKEY)) {
-    for (const t of await db()(`select id,data from docs where coll='thread' and id like 'ww%' and id<>$1`, [wid])) { const d = parseJ(t.data); if (d.pin) { d.pin = 0; await db()(`update docs set data=$1::jsonb where coll='thread' and id=$2`, [JSON.stringify(d), t.id]); } }
-    const ms = (await getDocs("member")).filter(m => m.parent === "g3").map(m => m.owner);
-    await notify(ms, team, "This week's wins thread is open in Launch club", "community", { thread: wid }, "group", "community");
-    await bump();
+  if (changed) await bump();
+  madeDays.add(key);
+}
+function localParts(tz, d = new Date()) {
+  let f; try { f = new Intl.DateTimeFormat("en-CA", { timeZone: tz || "UTC", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23", weekday: "short" }); } catch (e) { f = new Intl.DateTimeFormat("en-CA", { timeZone: "UTC", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23", weekday: "short" }); }
+  const o = {}; for (const p of f.formatToParts(d)) o[p.type] = p.value;
+  return { day: o.year + "-" + o.month + "-" + o.day, hour: +o.hour % 24, wd: o.weekday };
+}
+// Morning alerts at 8 AM in each member's own time zone: today's question for authors and readers
+// (unless they turned the morning reminder off), and on Mondays the wins thread for Launch club members.
+let lastDue = 0;
+// read the latest prefs just before writing, so a change the member made a moment ago isn't lost
+async function mergePrefs(key, add) {
+  const r = await db()(`select prefs from users where key=$1`, [key]); if (!r.length) return;
+  await db()(`update users set prefs=$1::jsonb where key=$2`, [JSON.stringify(Object.assign(parseJ(r[0].prefs), add)), key]);
+}
+async function dueAlerts(force = false, now = new Date()) {
+  if (!force && Date.now() - lastDue < 5 * 60 * 1000) return 0;
+  lastDue = Date.now();
+  const team = { ukey: "", key: TEAMKEY }; let n = 0;
+  const users = await db()(`select key,role,prefs from users where role in ('author','reader')`);
+  const launchClub = new Set((await getDocs("member")).filter(m => m.parent === "g3").map(m => m.owner));
+  for (const u of users) {
+    const p = parseJ(u.prefs); if (!p.tz) continue; // wait until the app has told us their time zone
+    const L = localParts(p.tz, now);
+    if (L.hour < 8) continue;
+    if (p.dq !== L.day) {
+      p.dq = L.day; await mergePrefs(u.key, { dq: L.day });
+      if (p.daily !== 0) {
+        await ensureDaily(L.day, now);
+        const t = await getDoc("thread", "dp" + L.day.replace(/-/g, ""));
+        if (t) { const g = await getDoc("group", t.data.g); await notify([u.key], team, "Today's question" + (g ? " in " + g.data.name : "") + ": " + t.data.title, "feed", { thread: t.id }, "update"); n++; }
+      }
+    }
+    const wk = isoWeek(dayFrom(L.day));
+    if (L.wd === "Mon" && p.ww !== wk && launchClub.has(u.key)) {
+      p.ww = wk; await mergePrefs(u.key, { ww: wk });
+      await ensureDaily(L.day, now);
+      await notify([u.key], team, "This week's wins thread is open in Launch club", "community", { thread: "ww" + wk }, "group", "community"); n++;
+    }
   }
-  dailyDone = key;
+  return n;
 }
 
 /* ---------- account deletion (required by the App Store and Google Play) ---------- */
@@ -489,6 +571,7 @@ async function deleteAccount(me, b, res) {
     await q(`delete from docs where owner=$1`, [k]);
   }
   await q(`delete from docs where coll='block' and parent=$1`, [k]);
+  await q(`delete from docs where coll='push' and owner=$1`, [k]);
   await q(`delete from notes where ukey=$1`, [k]);
   await q(`delete from sessions where ukey=$1`, [k]);
   await q(`delete from attempts where email=$1`, [r[0].email]);
@@ -510,7 +593,9 @@ async function handler(req, res) {
   try {
     const url = new URL(req.url, "https://x");
     await migrate();
-    try { await ensureDaily(); } catch (e) { console.error("daily prompt", e.message); }
+    try { await ensureDaily(); const ld = url.searchParams.get("ld"); if (ld) await ensureDaily(String(ld).slice(0, 10)); } catch (e) { console.error("daily prompt", e.message); }
+    if (req.method === "GET" && url.searchParams.get("tick")) { const n = await dueAlerts(Date.now() - lastDue > 60 * 1000); return send(res, 200, { ok: 1, sent: n }); }
+    if (req.method === "GET" && url.searchParams.get("vapid")) return send(res, 200, { key: (await vapid()).pub });
     if (req.method === "GET" && url.searchParams.get("img")) {
       const d = await getDoc("img", String(url.searchParams.get("img")).slice(0, 40));
       if (!d) { res.statusCode = 404; return res.end(); }
@@ -520,6 +605,8 @@ async function handler(req, res) {
     const me = await sessionUser(req);
     if (req.method === "GET") {
       if (url.searchParams.get("rev")) { const n = (await db()(`select n from rev where id=1`))[0].n; const un = me ? (await db()(`select count(*)::int as n from notes where ukey=$1 and r=false`, [me.ukey]))[0].n : 0; return send(res, 200, { rev: n, unread: un }); }
+      // wait briefly so the work isn't frozen when the response goes out; most requests skip it (5-minute throttle)
+      await Promise.race([dueAlerts().catch(e => console.error("alerts", e.message)), new Promise(r => setTimeout(r, 2500))]);
       return send(res, 200, await state(me));
     }
     if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
@@ -556,4 +643,6 @@ module.exports = handler;
 module.exports.useDb = useDb;
 module.exports.TEAMKEY = TEAMKEY;
 module.exports.ensureDaily = ensureDaily;
-module.exports._resetDaily = () => { dailyDone = ""; };
+module.exports._resetDaily = () => { madeDays.clear(); lastDue = 0; };
+module.exports.dueAlerts = dueAlerts;
+module.exports._setPushSender = f => { pushSender = f; };
