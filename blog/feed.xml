@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>InkWriters Blog</title>
+    <link>https://www.inkwriters.co/blog.html</link>
+    <atom:link href="https://www.inkwriters.co/blog/feed.xml" rel="self" type="application/rss+xml" />
+    <description>Practical book marketing ideas for authors from InkWriters.</description>
+    <language>en</language>
+    <item>
+      <title>The January Window: How to Sell More Books While Readers Want a Fresh Start</title>
+      <link>https://www.inkwriters.co/blog/sell-your-book-in-january.html</link>
+      <guid isPermaLink="true">https://www.inkwriters.co/blog/sell-your-book-in-january.html</guid>
+      <pubDate>Tue, 29 Dec 2026 09:00:00 +0000</pubDate>
+      <category>Seasonal strategy</category>
+      <description>Readers set goals in January and go looking for books to help. How to update your Amazon page, keywords and promotions to catch the fresh-start rush.</description>
+    </item>
+  </channel>
+</rss>
