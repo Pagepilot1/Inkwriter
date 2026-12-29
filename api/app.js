@@ -507,6 +507,28 @@ async function ensureDaily(key = new Date().toISOString().slice(0, 10), ref = ne
   if (changed) await bump();
   madeDays.add(key);
 }
+// Blog posts from inkwriters.co/blog: api/blog.json is rebuilt with every new blog post, so each
+// deploy brings its posts into Learn. A post is added once, by id, and members get one alert for it.
+let blogDone = false;
+async function ensureBlog(list) {
+  if (blogDone && !list) return 0;
+  // Preview deployments share the live database, so only production adds blog posts.
+  if (!list && process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production") return 0;
+  let L = list;
+  if (!L) { try { L = require("./blog.json"); } catch (e) { L = []; } }
+  let added = 0;
+  for (const b of (Array.isArray(L) ? L : [])) {
+    if (!b || !okId(String(b.id || "")) || !/^blog[a-f0-9]{12}$/.test(b.id) || !b.title) continue;
+    const data = { id: b.id, type: "Article", title: str(b.title, 200), cat: str(b.cat || "Blog", 60), sum: str(b.sum || "", 400), body: str(b.body || "", 20000), by: str(b.by || "InkWriters", 120), date: okDay(b.date) ? b.date : now().slice(0, 10), status: "published", pin: 0, cover: /^\/blog\/img\/[a-z0-9-]+\.(jpg|webp)$/.test(b.cover || "") ? b.cover : "", video: "", link: /^https:\/\/www\.inkwriters\.co\/blog\/[a-z0-9-]+\.html$/.test(b.link || "") ? b.link : "", blog: 1 };
+    if (await createOnce("post", b.id, data, "", TEAMKEY)) {
+      added++;
+      try { await notifyEveryone({ key: TEAMKEY, ukey: "" }, "New on the blog: " + data.title, "learn", { post: b.id }, "update", "posts"); } catch (e) { console.error("blog alert", e.message); }
+    }
+  }
+  if (added) await bump();
+  blogDone = true;
+  return added;
+}
 function localParts(tz, d = new Date()) {
   let f; try { f = new Intl.DateTimeFormat("en-CA", { timeZone: tz || "UTC", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23", weekday: "short" }); } catch (e) { f = new Intl.DateTimeFormat("en-CA", { timeZone: "UTC", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23", weekday: "short" }); }
   const o = {}; for (const p of f.formatToParts(d)) o[p.type] = p.value;
@@ -593,6 +615,7 @@ async function handler(req, res) {
   try {
     const url = new URL(req.url, "https://x");
     await migrate();
+    try { await ensureBlog(); } catch (e) { console.error("blog posts", e.message); }
     try { await ensureDaily(); const ld = url.searchParams.get("ld"); if (ld) await ensureDaily(String(ld).slice(0, 10)); } catch (e) { console.error("daily prompt", e.message); }
     if (req.method === "GET" && url.searchParams.get("tick")) { const n = await dueAlerts(Date.now() - lastDue > 60 * 1000); return send(res, 200, { ok: 1, sent: n }); }
     if (req.method === "GET" && url.searchParams.get("vapid")) return send(res, 200, { key: (await vapid()).pub });
@@ -643,6 +666,8 @@ module.exports = handler;
 module.exports.useDb = useDb;
 module.exports.TEAMKEY = TEAMKEY;
 module.exports.ensureDaily = ensureDaily;
+module.exports.ensureBlog = ensureBlog;
+module.exports._resetBlog = () => { blogDone = false; };
 module.exports._resetDaily = () => { madeDays.clear(); lastDue = 0; };
 module.exports.dueAlerts = dueAlerts;
 module.exports._setPushSender = f => { pushSender = f; };
