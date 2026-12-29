@@ -364,8 +364,10 @@ async function op(me, o, results) {
     case "data": {
       const patch = o.patch || {}; for (const k of STRIP) delete patch[k];
       const cur = me.data; Object.assign(cur, await extractImages(patch)); for (const k of o.del || []) delete cur[k];
-      if (patch.prefs) for (const k of ["tz", "dq", "ww"]) delete patch.prefs[k];
-      const prefs = patch.prefs ? Object.assign({}, me.prefs, patch.prefs) : me.prefs; delete cur.prefs;
+      if (patch.prefs) for (const k of ["tz", "dq", "ww", "gs"]) delete patch.prefs[k];
+      // read prefs fresh, so a time zone or lesson start saved a moment ago by the server isn't lost
+      const fresh = parseJ((await db()(`select prefs from users where key=$1`, [me.ukey]))[0]?.prefs);
+      const prefs = patch.prefs ? Object.assign({}, fresh, patch.prefs) : fresh; delete cur.prefs;
       const s = JSON.stringify(cur); if (s.length > MAXBODY) throw httpErr(413, "Your saved data is too large. Try smaller images.");
       await db()(`update users set data=$1::jsonb, prefs=$2::jsonb where key=$3`, [s, JSON.stringify(prefs), me.ukey]); me.prefs = prefs;
       return;
@@ -389,7 +391,8 @@ async function op(me, o, results) {
     }
     case "tz": {
       const tz = str(o.tz, 60); try { new Intl.DateTimeFormat("en", { timeZone: tz }); } catch (e) { need(false, "Unknown time zone."); }
-      const r = await db()(`select prefs from users where key=$1`, [me.ukey]); const p = parseJ(r[0]?.prefs); if (p.tz !== tz) { p.tz = tz; await db()(`update users set prefs=$1::jsonb where key=$2`, [JSON.stringify(p), me.ukey]); }
+      const r = await db()(`select prefs from users where key=$1`, [me.ukey]); const p = parseJ(r[0]?.prefs); const gs = p.gs ? null : localParts(tz).day; // the 30-day Author Growth series starts on their first day with us
+      if (p.tz !== tz || gs) { p.tz = tz; if (gs) p.gs = gs; await db()(`update users set prefs=$1::jsonb where key=$2`, [JSON.stringify(p), me.ukey]); }
       break;
     }
     case "block": {
@@ -488,6 +491,9 @@ async function createOnce(coll, id, data, parent, owner) {
 }
 const okDay = k => typeof k === "string" && /^\d{4}-\d{2}-\d{2}$/.test(k) && !isNaN(Date.parse(k + "T00:00:00Z"));
 const dayFrom = k => new Date(k + "T00:00:00Z");
+// 30-day Author Growth series: one short lesson and one small action a day, from each author's first day
+let LESSONS = []; try { LESSONS = require("./lessons.json"); } catch (e) { LESSONS = []; }
+const growthDay = (gs, day) => (okDay(gs) && okDay(day) ? Math.round((dayFrom(day) - dayFrom(gs)) / 864e5) + 1 : 1);
 // Each member sees the question for their own local date, so the thread for a date is made by the
 // first member whose day it is. Dates within a day either side of UTC are accepted.
 const madeDays = new Set();
@@ -554,10 +560,21 @@ async function dueAlerts(force = false, now = new Date()) {
     if (L.hour < 8) continue;
     if (p.dq !== L.day) {
       p.dq = L.day; await mergePrefs(u.key, { dq: L.day });
+      if (!p.gs) { p.gs = L.day; await mergePrefs(u.key, { gs: L.day }); }
       if (p.daily !== 0) {
         await ensureDaily(L.day, now);
-        const t = await getDoc("thread", "dp" + L.day.replace(/-/g, ""));
-        if (t) { const g = await getDoc("group", t.data.g); await notify([u.key], team, "Today's question" + (g ? " in " + g.data.name : "") + ": " + t.data.title, "feed", { thread: t.id }, "update"); n++; }
+        const gd = growthDay(p.gs, L.day), lesson = u.role === "author" && gd >= 1 && gd <= LESSONS.length ? LESSONS[gd - 1] : null;
+        let blog = null;
+        if (u.role === "author" && !lesson && gd > LESSONS.length) {
+          const posts = (await getDocs("post")).filter(d => d.data.blog && d.data.status === "published").sort((a, b) => String(b.data.date).localeCompare(String(a.data.date)));
+          if (posts.length) blog = posts[(gd - LESSONS.length - 1) % posts.length];
+        }
+        if (lesson) { await notify([u.key], team, "Day " + gd + " of " + LESSONS.length + ": " + lesson.t + ". " + lesson.a, "feed", { lesson: gd }, "update"); n++; }
+        else if (blog) { await notify([u.key], team, "Today's tip from the blog: " + blog.data.title, "learn", { post: blog.id }, "update"); n++; }
+        else {
+          const t = await getDoc("thread", "dp" + L.day.replace(/-/g, ""));
+          if (t) { const g = await getDoc("group", t.data.g); await notify([u.key], team, "Today's question" + (g ? " in " + g.data.name : "") + ": " + t.data.title, "feed", { thread: t.id }, "update"); n++; }
+        }
       }
     }
     const wk = isoWeek(dayFrom(L.day));
