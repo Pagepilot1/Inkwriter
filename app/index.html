@@ -1203,7 +1203,7 @@ function learn(){
 }
 function readPost(id){const p=DB.posts.find(x=>x.id===id);if(!p)return;if(U&&!isTeam()&&!S.read.includes(id)){S.read.push(id);save()}const liked=S.liked?.includes(p.id);
  sheet(p.type,`<article class="post">${p.cover?`<img class="hero-img" src="${esc(p.cover)}" alt="">`:""}<h2>${esc(p.title)}</h2><div class="meta"><span>${esc(p.by)}</span><span>${esc(fmtD(p.date))}</span>${p.cat?`<span class="chip">${esc(p.cat)}</span>`:""}</div>
- <div class="body" style="margin-top:20px">${md(p.body)}</div>${p.video?`<p><a class="btn gold" href="${esc(p.video)}" target="_blank" rel="noopener">${ic("i-play")}Watch the video</a></p>`:""}</article>`,
+ <div class="body" style="margin-top:20px">${md(p.body)}</div>${p.video?`<p><a class="btn gold" href="${esc(p.video)}" target="_blank" rel="noopener">${ic("i-play")}Watch the video</a></p>`:""}${/^https:\/\/www\.inkwriters\.co\/blog\//.test(p.link||"")?`<p><a class="btn gold" href="${esc(p.link)}" target="_blank" rel="noopener">Read the full post on our blog</a></p>`:""}</article>`,
  !U?`<button class="btn gold" style="width:100%" data-pgo="join">Create a free account to save and track your reading</button>`:isTeam()?`<button class="btn ghost" style="width:100%" data-editpost="${p.id}">Edit this post</button>`:`<div class="pills" style="justify-content:space-between"><button class="btn ghost like" data-like="${p.id}" aria-pressed="${!!liked}">${ic("i-heart")}${liked?"Liked":"Like"}</button><button class="btn" data-go="messages" data-close>Ask the team about this</button></div>`,false,true)}
 
 function messages(){
