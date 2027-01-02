@@ -2461,6 +2461,16 @@ const authors_v10=ROUTES.authors;ROUTES.authors=function(){const h=authors_v10.a
  ${opts.length?`<div class="f"><label for="spotSel">Book</label><select id="spotSel"><option value="">Choose a book</option>${opts.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join("")}</select></div><div class="f"><label for="spotNote">Why it's featured (optional)</label><input type="text" id="spotNote" maxlength="280" placeholder="One line in your own words"></div><div class="pills"><button class="btn gold" data-spotset>Feature this book</button>${cur?`<button class="btn ghost" data-spotoff>Remove</button>`:""}</div>`:`<p class="muted small">No member has a public book yet.</p>`}</section>`};
 /* weekly email switch in Profile */
 const profile_v10=ROUTES.profile;ROUTES.profile=function(){let h=profile_v10.apply(this,arguments);if(U&&U.role==="author"&&!h.includes('data-pref="emails"'))h=h.replace('<div class="row"><div class="t"><b>Alerts on this device</b>',`<div class="row"><div class="t"><b>Weekly email</b><span>A Monday recap, and a reminder if you've been away 3 days</span></div><span class="tog"><input type="checkbox" id="pref-emails" data-pref="emails" ${S.prefs?.emails!==0?"checked":""} aria-label="Weekly email"><i></i></span></div><div class="row"><div class="t"><b>Alerts on this device</b>`);return h};
+/* ---- the team's Today: see what members see this morning ---- */
+TEAMR.push("today");TABS.team=["today","overview","inbox","community"];NAV_T[0][1].unshift(["today","Today","i-spark"]);
+const routesFor_v11=routesFor;routesFor=function(){const r=routesFor_v11();return role()==="team"&&!r.includes("today")?[...r,"today"]:r};
+function teamToday(){const pr=todayPrompt(),g=pr&&DB.groups.find(x=>x.id===pr.g),L1=LESSONS[0],bp=blogPosts()[0];
+ return`<h1>Today</h1><p class="muted" style="margin:6px 0 16px">What members see this morning. Authors and readers get this at 8 AM their time.</p><div class="tgrid">
+ ${pr?`<section class="card"><span class="eyebrow2">Today's question${g?" · "+esc(g.name):""}</span><h3>${esc(pr.title)}</h3><p class="muted small">${(pr.comments||[]).length} repl${(pr.comments||[]).length===1?"y":"ies"} so far</p><button class="btn gold" data-thread="${esc(pr.id)}">Open the discussion</button></section>`:""}
+ ${L1?`<section class="card"><span class="eyebrow2">Author Growth · what a new author gets on Day 1</span><h3>${esc(L1.t)}</h3><p class="muted">${esc(L1.b)}</p><p class="small"><b>Action:</b> ${esc(L1.a)}</p><p class="hint">Each author moves one lesson a day from the day they join, so members see different days.</p></section>`:""}
+ ${spotCard()||`<section class="card"><span class="eyebrow2">Author Spotlight</span><p class="muted small">No book is featured this week. Choose one on the Authors page.</p><button class="btn ghost" data-go="authors">Choose a book</button></section>`}
+ ${bp?`<section class="card"><span class="eyebrow2">Newest on the blog</span><h3>${esc(bp.title)}</h3>${bp.sum?`<p class="muted small">${esc(bp.sum)}</p>`:""}<button class="btn ghost" data-tdblog="${esc(bp.id)}">Read it</button></section>`:""}</div>`}
+const todayView_v11=todayView;ROUTES.today=function(){return isTeam()?teamToday():todayView_v11()};
 
 boot();
 }

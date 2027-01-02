@@ -620,7 +620,7 @@ async function dueAlerts(force = false, now = new Date()) {
   if (!force && Date.now() - lastDue < 5 * 60 * 1000) return 0;
   lastDue = Date.now();
   const team = { ukey: "", key: TEAMKEY }; let n = 0;
-  const users = await db()(`select key,role,prefs,email,name,data from users where role in ('author','reader')`);
+  const users = await db()(`select key,role,prefs,email,name,data from users where role in ('author','reader','team')`); // the team gets the morning question too, to see what members see
   const launchClub = new Set((await getDocs("member")).filter(m => m.parent === "g3").map(m => m.owner));
   for (const u of users) {
     const p = parseJ(u.prefs); if (!p.tz) continue; // wait until the app has told us their time zone
