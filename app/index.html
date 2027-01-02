@@ -728,6 +728,10 @@ details.inv{margin:4px 0 14px}details.inv summary{cursor:pointer;color:var(--gol
 .tdalert{display:grid;gap:4px;padding:12px 14px;border-radius:12px;background:var(--card2,var(--bg));border:1px dashed var(--gold)}.tdalert span{font-size:14px;color:var(--soft)}.tdalert .pills{margin-top:6px}
 .askal{display:grid;gap:10px;text-align:center}.askal .askic{font-size:40px;line-height:1}.askal ol{text-align:left;margin:0;padding-left:20px;display:grid;gap:6px}
 .tdles{display:grid;gap:6px;padding:12px 14px;border-radius:12px;background:var(--card2,var(--bg));border:1px solid var(--line,#0001)}.tdles .tdlt{font-size:17px}.tdles p{margin:0;color:var(--soft);font-size:14px;line-height:1.45}.tdles .tdrow{margin-top:4px}
+.tgrid{display:grid;gap:16px;margin-top:16px}.hcard .hhead{display:flex;gap:16px;align-items:center}.hring{position:relative;display:grid;place-items:center}.hring b{position:absolute;font-size:22px}.hparts{display:grid;gap:14px;margin:16px 0 10px}.hp .hpt{display:flex;justify-content:space-between;gap:10px}.hbar{height:8px;border-radius:6px;background:var(--card2,#eee);overflow:hidden;margin:6px 0}.hbar i{display:block;height:100%;background:#d4af62;border-radius:6px}
+.msgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.ms{display:grid;gap:8px;padding:12px;border-radius:12px;border:1px dashed var(--line,#0002);opacity:.65}.ms.on{opacity:1;border-style:solid;border-color:#d4af62}
+.spot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}.mbhead{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;margin:16px 0}.setup{border:1px solid #d4af62}
+@media(max-width:560px){.mbhead{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -955,7 +959,7 @@ const toolCover=i=>`<div class="cover" style="background:${["#081b33","#35506e",
 function readImg(file,max,cb){if(!file||!/^image\//.test(file.type))return toast("Choose an image file");const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);cb(c.toDataURL("image/jpeg",.82))};im.onerror=()=>toast("That image couldn't be read");im.src=fr.result};fr.readAsDataURL(file)}
 function md(t){return esc(t).split(/\n{2,}/).map(p=>{p=p.replace(/\*\*(.+?)\*\*/g,"<b>$1</b>");return/^- /m.test(p)&&p.split("\n").every(l=>/^- /.test(l))?`<ul>${p.split("\n").map(l=>`<li>${l.slice(2)}</li>`).join("")}</ul>`:`<p>${p.replace(/\n/g,"<br>")}</p>`}).join("")}
 const livePosts=()=>DB.posts.filter(p=>p.status==="published"||(p.status==="scheduled"&&p.date<=today())).sort((a,b)=>(b.pin-a.pin)||b.date.localeCompare(a.date));
-const authors=()=>Object.values(DB.acc).filter(a=>a.role==="author");
+const authors=()=>Object.values(DB.acc).filter(a=>a.role==="author").map(a=>{const d=a.data=a.data||{};["books","requests","svc","calls","orders","campaigns","creatives","todos","notes","files","reports","sales"].forEach(k=>{if(!Array.isArray(d[k]))d[k]=[]});return a});
 function notifyAll_v4(t,go){authors().forEach(a=>{if(a.data.prefs?.posts===0&&go==="learn")return;a.data.notes.unshift({id:"n"+uid(),t,d:"Today",r:0,go})})}
 
 /* ================= auth ================= */
@@ -1066,7 +1070,7 @@ const TEAMR=["overview","authors","tbooks","leads","tcampaigns","inbox","content
 const AUTHR=["home","books","intel","campaigns","creative","reports","services","tools","academy","discover","billing","profile","assessment","launch","feed","community","chats","experts","pricing","shelves"];
 const role=()=>U?U.role:"guest";
 function routesFor_v4(){const r=role();return r==="team"?TEAMR:r==="author"?AUTHR:r==="reader"?["feed","community","chats","experts","discover","shelves","academy","profile","services","pricing"]:r==="expert"?["feed","community","chats","xprofile","academy","profile","experts"]:["feed","community","experts","discover","academy","services","pricing"]}
-const defaultRoute=()=>role()==="team"?"overview":"feed";
+const defaultRoute=()=>role()==="team"?"overview":role()==="author"||role()==="reader"?"today":"feed";
 const navGroups=()=>{const r=role();return r==="team"?NAV_T:r==="author"?NAV_A:r==="reader"?NAV_R:r==="expert"?NAV_X:NAV_G};
 const navAll=()=>navGroups().flatMap(g=>g[1]);
 function drawNav(r){
@@ -1681,7 +1685,7 @@ function coach(i){const s=tourSteps(),st=s[i];if(!st){$("#coach").classList.remo
 function inkAct(a){if(a==="later"){S.ink.push({f:"me",t:"Maybe later",at:new Date().toISOString()});inkSay("No problem. Ask me anything here whenever you like, or tap Start the tour.",[["Start the tour","tour:0"]]);save();return route()}
  if(a.startsWith("tour:")){const i=+a.slice(5),s=tourSteps();if(i<s.length)return coach(i);$("#coach").classList.remove("on");inkSay("That's the tour. I'm here any time you need me. What would you like to do first?",U.role==="author"?[["Add my book","go:addbook"],["Explore communities","go:community"],["Message an expert","go:experts"]]:[["Explore communities","go:community"],["Discover books","go:discover"]]);S.chatOpen="ink";save();return go("chats")}
  if(a==="endtour"){$("#coach").classList.remove("on");inkSay("Tour ended. You can restart it from Settings, or just ask me here.");S.chatOpen="ink";save();return go("chats")}
- if(a.startsWith("go:")){const r=a.slice(3);if(r==="addbook"){go("books");return bookSheet()}return go(r)}}
+ if(a.startsWith("go:")){const r=a.slice(3);if(r==="addbook"){go("mybook");return bookSheet()}return go(r)}}
 async function askInk(q){q=(q||"").trim();if(!q)return;S.ink.push({f:"me",t:q,at:new Date().toISOString()});save();route();
  const box=$("#waM"),out=document.createElement("div");out.className="wb them";out.textContent="Ink is typing...";box?.appendChild(out);if(box)box.scrollTop=box.scrollHeight;
  const sample=await (window.claude?.use?.("sample")||Promise.resolve(null)).catch(()=>null);
@@ -2388,6 +2392,85 @@ const todayCard_v9=todayCard;todayCard=function(){const h=todayCard_v9();if(!h)r
 document.addEventListener("click",e=>{const a=e.target.closest("[data-tdlesson]");if(a){e.preventDefault();e.stopPropagation();const d=+a.dataset.tdlesson;S.growth=S.growth||{done:[]};S.growth.done=S.growth.done||[];const i=S.growth.done.indexOf(d);
   if(i>=0)S.growth.done.splice(i,1);else S.growth.done.push(d);const up=i<0?markDay():false;save();keepScroll(route);if(i<0)toast(d===LESSONS.length?"You finished all 30 days":up&&S.streak.n>1?S.streak.n+" days in a row":"Nice work");return}
  const b=e.target.closest("[data-tdblog]");if(b){e.preventDefault();e.stopPropagation();readPost(b.dataset.tdblog)}},true);
+/* ================= v10: Today home tab, My Book, Book Health, milestones, Author Spotlight, weekly email switch ================= */
+AUTHR.push("today","mybook");
+const routesFor_v10=routesFor;routesFor=function(){const r=routesFor_v10();const k=role();return (k==="author"||k==="reader")&&!r.includes("today")?[...r,"today"]:r};
+TABS.author=["today","mybook","community","academy","chats"];TABS.reader=["today","feed","community","chats"];
+NAV_A[0][1].unshift(["today","Today","i-spark"]);NAV_A[1][1].unshift(["mybook","My Book","i-book"]);NAV_R[0][1].unshift(["today","Today","i-spark"]);
+const drawNav_v10=drawNav;drawNav=function(r){drawNav_v10(r);const t=$("#tabs");if(t)t.querySelectorAll('button[data-go="academy"]').forEach(b=>{for(const n of b.childNodes)if(n.nodeType===3&&/Academy/.test(n.textContent))n.textContent="Learn"})};
+/* --- Book Health: worked out only from the author's own book details, listing answers and actions --- */
+function healthParts(){const b=book()||{},ck=CHECK.reduce((a,q)=>a+(S.check&&S.check[q[0]]!=null?q[2]*S.check[q[0]]:0),0),ckMax=CHECK.reduce((a,q)=>a+q[2]*2,0),nAns=CHECK.filter(q=>S.check&&S.check[q[0]]!=null).length;
+ const done=(S.growth?.done||[]).length,log=(b.log||[]).slice(-1)[0],recent=log&&(parseD(today())-parseD(log.d))/864e5<=7,stk=streakNow();
+ const setup=(b.cover?6:0)+(b.asin?6:0)+((b.desc||"").length>=40?4:0)+(b.genre?4:0);
+ return[
+  {k:"setup",n:"Book details",v:setup,max:20,how:"Cover 6, Amazon link 6, description 4, genre 4",act:b.title?`<button class="btn link" data-act="editbook">Edit details</button>`:`<button class="btn link" data-act="addbook">Add your book</button>`,tip:!b.cover?"Upload your real cover":!b.asin?"Add your Amazon link":(b.desc||"").length<40?"Add your book description":!b.genre?"Choose a genre":""},
+  {k:"check",n:"Listing check",v:Math.round(40*(ckMax?ck/ckMax:0)),max:40,how:`Your answers to the ${CHECK.length} listing questions in Insights (${nAns} answered)`,act:`<button class="btn link" data-go="intel">${nAns?"Update answers":"Start the check"}</button>`,tip:nAns<CHECK.length?"Answer the listing questions":"Fix the points scored low"},
+  {k:"growth",n:"Author Growth lessons",v:Math.round(30*Math.min(done,LESSONS.length)/(LESSONS.length||30)),max:30,how:`1 point for each lesson you tick done (${done} of ${LESSONS.length})`,act:`<button class="btn link" data-go="today">Today's lesson</button>`,tip:done<LESSONS.length?"Tick today's lesson":""},
+  {k:"track",n:"Keeping track",v:(recent?5:0)+(stk>=3?5:0),max:10,how:"Rank or reviews logged in the last 7 days 5, a streak of 3 days or more 5",act:`<button class="btn link" data-act="logrank">Log rank</button>`,tip:!recent?"Log your rank and reviews":stk<3?"Keep your streak going":""}]}
+function healthScore(){return healthParts().reduce((a,p)=>a+p.v,0)}
+function saveHealth(){if(!U||U.role!=="author"||!book())return;const v=healthScore();if(!S.health||S.health.v!==v||S.health.d!==today()){S.health={v,d:today()};save()}}
+function healthCard(full){const b=book();if(!b)return"";const P=healthParts(),v=P.reduce((a,p)=>a+p.v,0),next=P.find(p=>p.tip);
+ return`<section class="card hcard" aria-label="Book Health"><div class="hhead"><div class="hring">${ringSVG(v,full?120:88,full?11:9)}<b>${v}</b></div><div><span class="eyebrow2">Book Health</span><h3>${v} out of 100</h3><p class="muted small">${next?"Next: "+esc(next.tip):"Every part is complete. Keep it up."}</p></div></div>
+ ${full?`<div class="hparts">${P.map(p=>`<div class="hp"><div class="hpt"><b>${esc(p.n)}</b><span>${p.v} of ${p.max}</span></div><div class="hbar" role="img" aria-label="${p.v} of ${p.max}"><i style="width:${Math.round(p.v/p.max*100)}%"></i></div><p class="hint">${esc(p.how)}</p>${p.act}</div>`).join("")}</div><p class="hint">Your score is worked out only from your own book details, your answers in the listing check and what you do in the app. It isn't an Amazon figure or a prediction of sales.</p>`:`<button class="btn link" data-go="mybook">See how it's worked out</button>`}</section>`}
+/* --- milestones and shareable cards --- */
+function msList(){const done=(S.growth?.done||[]).length,b=book()||{},v=book()?healthScore():0,best=Math.max(S.streak?.best||0,streakNow());
+ return[["book","Book set up","added your book to InkWriters",!!(b.title&&b.asin&&b.cover)],["day1","First lesson done","finished my first Author Growth lesson",done>=1],["day7","7 lessons done","finished 7 Author Growth lessons",done>=7],["check","Listing check done","checked my whole Amazon listing",CHECK.every(q=>S.check&&S.check[q[0]]!=null)],["streak7","7-day streak","kept a 7-day streak",best>=7],["day14","14 lessons done","finished 14 Author Growth lessons",done>=14],["h50","Book Health 50","raised my Book Health score past 50",v>=50],["h80","Book Health 80","raised my Book Health score past 80",v>=80],["day30","All 30 lessons done","finished all 30 Author Growth lessons",done>=30]].map(([k,t,said,ok])=>({k,t,said,ok}))}
+function checkMilestones(){if(!U||U.role!=="author")return;S.ms=S.ms||{};const fresh=msList().filter(m=>m.ok&&!S.ms[m.k]);if(!fresh.length)return;fresh.forEach(m=>S.ms[m.k]=today());save();const m=fresh[fresh.length-1];toast("Milestone: "+m.t+". Share it from My Book.")}
+function wrapText(x,t,maxW){const w=String(t).split(" "),L=[];let l="";for(const s of w){const tryL=l?l+" "+s:s;if(x.measureText(tryL).width>maxW&&l){L.push(l);l=s}else l=tryL}if(l)L.push(l);return L}
+function msCanvas(m){const c=document.createElement("canvas");c.width=1080;c.height=1080;const x=c.getContext&&c.getContext("2d");if(!x)return null;const b=book()||{};
+ const g=x.createLinearGradient(0,0,1080,1080);g.addColorStop(0,"#081b33");g.addColorStop(1,"#14325a");x.fillStyle=g;x.fillRect(0,0,1080,1080);
+ x.strokeStyle="#d4af62";x.lineWidth=6;x.strokeRect(48,48,984,984);x.fillStyle="#d4af62";x.font="600 40px Georgia, serif";x.fillText("InkWriters",96,150);
+ x.font="600 30px -apple-system, Segoe UI, Arial, sans-serif";x.fillStyle="#ead39b";x.fillText("MILESTONE",96,300);
+ x.fillStyle="#ffffff";x.font="700 92px Georgia, serif";let y=410;for(const l of wrapText(x,m.t,880).slice(0,3)){x.fillText(l,96,y);y+=108}
+ x.font="400 40px -apple-system, Segoe UI, Arial, sans-serif";x.fillStyle="#dfe6f0";y+=20;for(const l of wrapText(x,(U.pen||U.name)+(b.title?", author of "+b.title:""),880).slice(0,3)){x.fillText(l,96,y);y+=56}
+ x.fillStyle="#d4af62";x.font="600 36px -apple-system, Segoe UI, Arial, sans-serif";x.fillText("inkwriters.co/app",96,960);return c}
+async function shareMs(k){const m=msList().find(x=>x.k===k);if(!m)return;const b=book()||{},text=`I just ${m.said}${b.title?" for "+b.title:""} on InkWriters. Join me: https://www.inkwriters.co/app`;
+ try{const c=msCanvas(m);if(!c)throw new Error("no canvas");const blob=await new Promise(r=>c.toBlob(r,"image/png"));const f=new File([blob],"inkwriters-"+k+".png",{type:"image/png"});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text});return}
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=f.name;document.body.appendChild(a);a.click();a.remove();navigator.clipboard?.writeText(text).catch(()=>{});toast("Card saved, and the words are copied for your post")}
+ catch(e){if(e&&e.name==="AbortError")return;try{await navigator.clipboard.writeText(text);toast("Copied. Paste it in your post")}catch(_){toast(text)}}}
+function msSection(){const L=msList();return`<section class="card"><div class="sech" style="margin:0 0 10px"><h3>Milestones</h3><span class="muted small">${L.filter(m=>m.ok).length} of ${L.length}</span></div><div class="msgrid">${L.map(m=>`<div class="ms ${m.ok?"on":""}"><b>${esc(m.t)}</b>${m.ok?`<button class="btn ghost" data-share-ms="${m.k}">Share</button>`:`<span class="muted small">Not yet</span>`}</div>`).join("")}</div></section>`}
+/* --- Author Spotlight: one member's public book, chosen by the team --- */
+function spotBook(){const s=DB.spotlight;if(!s)return null;const a=DB.acc[s.em],b=a?.data?.books?.find(x=>x.id===s.bid);return b?{s,a,b}:null}
+function spotCard(){const x=spotBook();if(!x)return"";const{s,a,b}=x;return`<section class="card spot" aria-label="Author Spotlight"><div>${book3d(Object.assign({},b,{by:a.pen||a.name}),84)}</div><div><span class="eyebrow2">Author Spotlight · This week</span><h3>${esc(b.title)}</h3><p class="muted small">by ${esc(a.pen||a.name)}</p>${s.note?`<p class="small" style="margin-top:6px">${esc(s.note)}</p>`:""}<div class="pills" style="margin-top:8px"><button class="btn gold" data-spotopen>See the book</button></div></div></section>`}
+/* --- Today page --- */
+function todayView(){const isA=U.role==="author",b=book(),h=new Date().getHours(),greet=h<12?"Good morning":h<18?"Good afternoon":"Good evening";
+ const setup=isA&&!b?`<section class="card setup"><span class="eyebrow2">Takes about a minute</span><h3>Set up My Book</h3><p class="muted">Add your title, your Amazon link and your cover. Your lessons, Book Health score and milestones all build on it.</p><button class="btn gold" data-act="addbook">Add your book</button></section>`:"";
+ return`<h1>${greet}, ${esc((U.name||"").split(" ")[0])}</h1><div class="tgrid">${setup}${todayCard()}${isA&&b?healthCard(false):""}${spotCard()}
+ <section class="card qlinks"><h3>Jump to</h3><div class="pills"><button class="btn ghost" data-go="community">Communities</button><button class="btn ghost" data-go="academy">Learn</button><button class="btn ghost" data-go="chats">Chats</button><button class="btn ghost" data-go="experts">Experts</button>${isA?`<button class="btn ghost" data-go="mybook">My Book</button>`:`<button class="btn ghost" data-go="discover">Discover books</button>`}</div></section></div>`}
+/* --- My Book page --- */
+function myBookView(){const b=book();if(!b)return`<h1>My Book</h1><section class="card setup" style="margin-top:16px"><span class="eyebrow2">Takes about a minute</span><h3>Add your book</h3><p class="muted">Your title, Amazon link and real cover. Everything on this page builds on it.</p><button class="btn gold" data-act="addbook">Add your book</button></section>`;
+ const done=(S.growth?.done||[]).length,last=(b.log||[]).slice(-1)[0],url=b.asin?(/^https?:/.test(b.asin)?b.asin:"https://www.amazon.com/dp/"+encodeURIComponent(b.asin)):"";
+ return`<div class="sech"><div><h1>My Book</h1><p class="muted" style="margin-top:6px">Your book, its health and your progress in one place.</p></div>${S.books.length>1?`<button class="btn ghost" data-go="books">Switch book</button>`:""}</div>
+ <section class="card mbhead"><div>${book3d(b,150)}</div><div><h2>${esc(b.title)}</h2>${b.sub?`<p class="muted">${esc(b.sub)}</p>`:""}<div class="pills" style="margin-top:12px">${url?`<a class="btn gold" href="${esc(url)}" target="_blank" rel="noopener">Open on Amazon</a>`:`<button class="btn gold" data-act="editbook">Add your Amazon link</button>`}<button class="btn ghost" data-act="editbook">Edit details</button>${b.cover?"":`<button class="btn ghost" data-go="books">Upload cover</button>`}</div>
+ <div class="stat" style="margin-top:14px"><div><b>${done}/${LESSONS.length}</b><span>Lessons done</span></div><div><b>${streakNow()}</b><span>Day streak</span></div><div><b>${last?.rank?"#"+Number(last.rank).toLocaleString():"–"}</b><span>Last rank logged</span></div><div><b>${last?.rev??"–"}</b><span>Reviews logged</span></div></div></div></section>
+ ${healthCard(true)}${msSection()}`}
+ROUTES.today=todayView;ROUTES.mybook=myBookView;
+after.today=function(){try{afterToday()}catch(e){}saveHealth();checkMilestones()};after.mybook=function(){saveHealth();checkMilestones()};
+document.addEventListener("click",e=>{const s=e.target.closest("[data-share-ms]");if(s){e.preventDefault();e.stopPropagation();shareMs(s.dataset.shareMs);return}
+ if(e.target.closest("[data-spotopen]")){e.preventDefault();e.stopPropagation();const x=spotBook();if(x)bookSheet2(x.s.em,x.s.bid);return}
+ if(e.target.closest("[data-spotset]")){e.preventDefault();e.stopPropagation();const v=$("#spotSel")?.value||"";if(!v)return toast("Choose a book to feature");const[em,bid]=v.split("|");
+  api({a:"sync",ops:[{type:"spotlight",em,bid,note:$("#spotNote")?.value||""}]}).then(r=>{if(r.errors?.length)return toast(r.errors[0]);applyState(r.state);route();toast("Spotlight set. The author has been told.")}).catch(x=>toast(x.message));return}
+ if(e.target.closest("[data-spotoff]")){e.preventDefault();e.stopPropagation();api({a:"sync",ops:[{type:"spotlight",off:1}]}).then(r=>{applyState(r.state);route();toast("Spotlight removed")}).catch(x=>toast(x.message))}},true);
+/* lesson ticks and new data can earn milestones anywhere */
+document.addEventListener("click",e=>{if(e.target.closest("[data-tdlesson],[data-tdtask]"))setTimeout(()=>{saveHealth();checkMilestones()},50)},true);
+/* spotlight on the feed, and the team's control on the Authors page */
+const feed_v10=ROUTES.feed;ROUTES.feed=function(){const h=feed_v10.apply(this,arguments);const c=spotCard();return c?c+h:h};
+const authors_v10=ROUTES.authors;ROUTES.authors=function(){const h=authors_v10.apply(this,arguments);const opts=Object.entries(DB.acc||{}).filter(([k,a])=>a.role==="author").flatMap(([k,a])=>(a.data?.books||[]).filter(b=>b.public&&b.approved!==0).map(b=>[k+"|"+b.id,b.title+", by "+(a.pen||a.name)]));const cur=spotBook();
+ return h+`<section class="card" style="margin-top:20px" aria-label="Author Spotlight"><h3>Author Spotlight</h3><p class="muted small" style="margin:4px 0 12px">Feature one member's book at the top of the feed and on everyone's Today page. Only books their authors have made public are listed. The author gets an alert.</p>${cur?`<p style="margin-bottom:10px">Now featured: <b>${esc(cur.b.title)}</b> by ${esc(cur.a.pen||cur.a.name)}</p>`:""}
+ ${opts.length?`<div class="f"><label for="spotSel">Book</label><select id="spotSel"><option value="">Choose a book</option>${opts.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join("")}</select></div><div class="f"><label for="spotNote">Why it's featured (optional)</label><input type="text" id="spotNote" maxlength="280" placeholder="One line in your own words"></div><div class="pills"><button class="btn gold" data-spotset>Feature this book</button>${cur?`<button class="btn ghost" data-spotoff>Remove</button>`:""}</div>`:`<p class="muted small">No member has a public book yet.</p>`}</section>`};
+/* weekly email switch in Profile */
+const profile_v10=ROUTES.profile;ROUTES.profile=function(){let h=profile_v10.apply(this,arguments);if(U&&U.role==="author"&&!h.includes('data-pref="emails"'))h=h.replace('<div class="row"><div class="t"><b>Alerts on this device</b>',`<div class="row"><div class="t"><b>Weekly email</b><span>A Monday recap, and a reminder if you've been away 3 days</span></div><span class="tog"><input type="checkbox" id="pref-emails" data-pref="emails" ${S.prefs?.emails!==0?"checked":""} aria-label="Weekly email"><i></i></span></div><div class="row"><div class="t"><b>Alerts on this device</b>`);return h};
+/* ---- the team's Today: see what members see this morning ---- */
+TEAMR.push("today");TABS.team=["today","overview","inbox","community"];NAV_T[0][1].unshift(["today","Today","i-spark"]);
+const routesFor_v11=routesFor;routesFor=function(){const r=routesFor_v11();return role()==="team"&&!r.includes("today")?[...r,"today"]:r};
+function teamToday(){const pr=todayPrompt(),g=pr&&DB.groups.find(x=>x.id===pr.g),L1=LESSONS[0],bp=blogPosts()[0];
+ return`<h1>Today</h1><p class="muted" style="margin:6px 0 16px">What members see this morning. Authors and readers get this at 8 AM their time.</p><div class="tgrid">
+ ${pr?`<section class="card"><span class="eyebrow2">Today's question${g?" · "+esc(g.name):""}</span><h3>${esc(pr.title)}</h3><p class="muted small">${(pr.comments||[]).length} repl${(pr.comments||[]).length===1?"y":"ies"} so far</p><button class="btn gold" data-thread="${esc(pr.id)}">Open the discussion</button></section>`:""}
+ ${L1?`<section class="card"><span class="eyebrow2">Author Growth · what a new author gets on Day 1</span><h3>${esc(L1.t)}</h3><p class="muted">${esc(L1.b)}</p><p class="small"><b>Action:</b> ${esc(L1.a)}</p><p class="hint">Each author moves one lesson a day from the day they join, so members see different days.</p></section>`:""}
+ ${spotCard()||`<section class="card"><span class="eyebrow2">Author Spotlight</span><p class="muted small">No book is featured this week. Choose one on the Authors page.</p><button class="btn ghost" data-go="authors">Choose a book</button></section>`}
+ ${bp?`<section class="card"><span class="eyebrow2">Newest on the blog</span><h3>${esc(bp.title)}</h3>${bp.sum?`<p class="muted small">${esc(bp.sum)}</p>`:""}<button class="btn ghost" data-tdblog="${esc(bp.id)}">Read it</button></section>`:""}</div>`}
+const todayView_v11=todayView;ROUTES.today=function(){return isTeam()?teamToday():todayView_v11()};
 
 boot();
 }

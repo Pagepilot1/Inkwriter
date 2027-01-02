@@ -169,6 +169,38 @@ async function emailTeam(subject, rows) {
   } catch (e) { console.error("alert email error", e.message); return false; } finally { clearTimeout(tm); }
 }
 
+/* ---------- member emails: weekly recap and a comeback note (needs RESEND_API_KEY and a verified sender) ---------- */
+// Resend only delivers to members from a verified domain, so member emails stay off until INKWRITERS_MEMBER_FROM
+// (or INKWRITERS_ALERT_FROM) names a sender on that domain, such as "InkWriters <info@inkwriters.co>".
+let mailSender = null; // tests replace this
+async function unsubSig(ukey) { const k = await vapid(); return crypto.createHmac("sha256", k.priv).update("unsub:" + ukey).digest("base64url").slice(0, 32); }
+async function unsubUrl(ukey) { return "https://www.inkwriters.co/api/app?unsub=" + encodeURIComponent(ukey) + "&t=" + (await unsubSig(ukey)); }
+async function emailMember(to, subject, lines, cta, ukey) {
+  const keyApi = process.env.RESEND_API_KEY, from = process.env.INKWRITERS_MEMBER_FROM || process.env.INKWRITERS_ALERT_FROM;
+  if (!mailSender && (!keyApi || !from || /resend\.dev/i.test(from))) return false;
+  const off = await unsubUrl(ukey);
+  const text = lines.join("\n\n") + "\n\n" + cta[0] + ": " + cta[1] + "\n\nYou get this because you have an InkWriters account. Stop these emails: " + off + " (or turn off Weekly email in Profile).";
+  const html = '<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;font-size:16px;line-height:1.5;color:#1c1b22;max-width:560px">' + lines.map(l => "<p>" + esc(l) + "</p>").join("") + '<p><a href="' + esc(cta[1]) + '" style="display:inline-block;background:#081b33;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none">' + esc(cta[0]) + '</a></p><p style="font-size:13px;color:#6b6878">You get this because you have an InkWriters account. <a href="' + esc(off) + '" style="color:#6b6878">Stop these emails</a>, or turn off Weekly email in Profile.</p></div>';
+  const msg = { from: from || "test", to: [to], subject, text, html, headers: { "List-Unsubscribe": "<" + off + ">", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } };
+  if (mailSender) return mailSender(msg);
+  const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 5000);
+  try {
+    const r = await fetch("https://api.resend.com/emails", { method: "POST", signal: ac.signal, headers: { Authorization: "Bearer " + keyApi, "Content-Type": "application/json" }, body: JSON.stringify(msg) });
+    if (!r.ok) console.error("member email failed", r.status, (await r.text()).slice(0, 300));
+    return r.ok;
+  } catch (e) { console.error("member email error", e.message); return false; } finally { clearTimeout(tm); }
+}
+async function unsubscribe(req, res, url) {
+  const ukey = String(url.searchParams.get("unsub") || "").slice(0, 80), t = String(url.searchParams.get("t") || "");
+  const ok = t.length === 32 && crypto.timingSafeEqual(Buffer.from(t), Buffer.from(await unsubSig(ukey)));
+  const page = (h, p, form) => { res.statusCode = ok ? 200 : 400; res.setHeader("Content-Type", "text/html; charset=utf-8"); res.setHeader("Cache-Control", "no-store"); res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>InkWriters emails</title><div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;max-width:480px;margin:60px auto;padding:0 20px;color:#1c1b22"><h1 style="font-size:22px">' + h + '</h1><p>' + p + '</p>' + (form || "") + '<p><a href="https://www.inkwriters.co/app/#profile">Open InkWriters</a></p></div>'); };
+  if (!ok) return page("That link didn't work", "Turn off InkWriters emails in Profile instead.");
+  // a GET only asks, because mail scanners open links on their own; the button (or a one-click client) confirms
+  if (req.method !== "POST") return page("Stop InkWriters emails?", "You'll stop getting the weekly recap and reminder emails. Alerts in the app don't change.", '<form method="post"><button style="font-size:16px;padding:12px 18px;border-radius:10px;border:0;background:#081b33;color:#fff">Stop the emails</button></form>');
+  await mergePrefs(ukey, { emails: 0 });
+  return page("You won't get these emails anymore", "You can turn the weekly email back on any time in Profile.");
+}
+
 async function signup(b, res) {
   const email = str(b.email, 200).trim().toLowerCase(), pw = String(b.password || "");
   if (!str(b.name, 120).trim()) throw httpErr(400, "Enter your name.");
@@ -255,7 +287,7 @@ async function state(me) {
   const tm = key => tmsgs.filter(m => m.parent === key).sort((p, q) => String(p.data.at).localeCompare(String(q.data.at))).map(m => m.data);
   if (isTeam) for (const k of Object.keys(acc)) if (k !== TEAMKEY) { const rd = (await getDoc("tread", k))?.data || {}; const L = tm(k); Object.assign(acc[k].data, { msgs: L, unread: L.filter(m => m.f === "them" && m.at > (rd.m || "")).length, teamUnread: L.filter(m => m.f === "me" && m.at > (rd.t || "")).length }); }
   const cfg = {}; config.forEach(c => cfg[c.id] = c.data.v);
-  const out = { v: 7, rev: (await db()(`select n from rev where id=1`))[0].n, sess: me ? me.key : "", acc, groups: G, threads: T, posts: P, pcomments: PC, likes: LK, experts: X, xreviews: XR, breviews: BR, showcase: SH, xchats: XC, rules: cfg.rules || [] };
+  const out = { v: 7, rev: (await db()(`select n from rev where id=1`))[0].n, sess: me ? me.key : "", acc, groups: G, threads: T, posts: P, pcomments: PC, likes: LK, experts: X, xreviews: XR, breviews: BR, showcase: SH, xchats: XC, rules: cfg.rules || [], spotlight: cfg.spotlight && (acc[cfg.spotlight.em]?.data.books || []).some(x => x.id === cfg.spotlight.bid && x.public && x.approved !== 0) ? cfg.spotlight : null };
   if (isTeam) { out.staff = (cfg.staff || []).map(s => ({ ...s })); out.perm = cfg.perm || {}; out.prod = cfg.prod || {}; out.leads = (await getDocs("lead")).map(l => ({ id: l.id, ...l.data })); out.resets = (await getDocs("reset")).map(r => ({ email: r.data.email, at: r.data.at })); }
   if (me) {
     const notes = (await db()(`select id,t,go,ref,kind,at,r from notes where ukey=$1 order by at desc limit 80`, [me.ukey])).map(n => ({ id: n.id, t: n.t, go: n.go, ...parseJ(n.ref), kind: n.kind, at: n.at instanceof Date ? n.at.toISOString() : n.at, d: "", r: n.r ? 1 : 0 }));
@@ -364,7 +396,7 @@ async function op(me, o, results) {
     case "data": {
       const patch = o.patch || {}; for (const k of STRIP) delete patch[k];
       const cur = me.data; Object.assign(cur, await extractImages(patch)); for (const k of o.del || []) delete cur[k];
-      if (patch.prefs) for (const k of ["tz", "dq", "ww", "gs"]) delete patch.prefs[k];
+      if (patch.prefs) for (const k of ["tz", "dq", "ww", "gs", "seen", "wr", "nudge"]) delete patch.prefs[k];
       // read prefs fresh, so a time zone or lesson start saved a moment ago by the server isn't lost
       const fresh = parseJ((await db()(`select prefs from users where key=$1`, [me.ukey]))[0]?.prefs);
       const prefs = patch.prefs ? Object.assign({}, fresh, patch.prefs) : fresh; delete cur.prefs;
@@ -387,6 +419,19 @@ async function op(me, o, results) {
       const id = crypto.createHash("sha256").update(ep).digest("hex").slice(0, 24);
       if (o.on === 0) { const ex = await getDoc("push", id); if (ex && ex.owner === me.ukey) await delDoc("push", id); }
       else await putDoc("push", id, { sub: { endpoint: ep, keys: { p256dh: str(sub.keys.p256dh, 200), auth: str(sub.keys.auth, 100) } }, at: now(), ua: str(o.ua, 120) }, "", me.ukey);
+      break;
+    }
+    case "spotlight": {
+      need(isTeam, "Only the team can choose the Author Spotlight.");
+      if (o.off) { await delDoc("config", "spotlight"); break; }
+      const em = str(o.em, 80), bid = str(o.bid, 60);
+      const u = (await db()(`select key,name,pen,role,data from users where key=$1`, [em]))[0];
+      need(u && u.role === "author", "Choose a member's book.");
+      const bk = (parseJ(u.data).books || []).find(x => x.id === bid && x.public && x.approved !== 0);
+      need(bk, "Only books the author has made public can be featured.");
+      const v = { em, bid, title: str(bk.title, 200), by: str(u.pen || u.name, 120), note: str(o.note || "", 280), week: isoWeek(new Date()), at: now() };
+      await putDoc("config", "spotlight", { v });
+      await notify([u.key], { key: TEAMKEY, ukey: "" }, "Your book " + v.title + " is this week's Author Spotlight on InkWriters", "today", {}, "update");
       break;
     }
     case "tz": {
@@ -543,6 +588,29 @@ function localParts(tz, d = new Date()) {
 // Morning alerts at 8 AM in each member's own time zone: today's question for authors and readers
 // (unless they turned the morning reminder off), and on Mondays the wins thread for Launch club members.
 let lastDue = 0;
+async function memberEmails(u, p, L, wk) {
+  const d = parseJ(u.data), gd = growthDay(p.gs, L.day), lesson = gd <= LESSONS.length ? LESSONS[gd - 1] : null;
+  const first = String(u.name || "").split(" ")[0] || "there", done = (d.growth && d.growth.done) || [], app = "https://www.inkwriters.co/app/#today";
+  const today = lesson ? "Today's lesson, Day " + gd + " of " + LESSONS.length + ": " + lesson.t + ". " + lesson.a : "";
+  const quiet = okDay(p.seen) ? Math.round((dayFrom(L.day) - dayFrom(p.seen)) / 864e5) : 0;
+  let n = 0;
+  // a gentle note after three quiet days, once per quiet spell (seen stays the same until they come back)
+  if (quiet >= 3 && p.nudge !== p.seen) {
+    await mergePrefs(u.key, { nudge: p.seen }); p.nudge = p.seen;
+    if (await emailMember(u.email, lesson ? "Your Day " + gd + " lesson is waiting" : "Your book's next step is waiting", ["Hi " + first + ",", today || "Your Today card has a fresh tip from the InkWriters blog.", "It takes a few minutes, and every lesson you finish raises your Book Health score."], ["Pick up where you left off", app], u.key)) n++;
+    return n;
+  }
+  if (L.wd === "Mon" && p.wr !== wk) {
+    await mergePrefs(u.key, { wr: wk }); p.wr = wk;
+    const week = done.filter(x => x > gd - 8 && x < gd).length, h = d.health && okDay(d.health.d) ? d.health.v : null, st = d.streak || {};
+    const lines = ["Hi " + first + ",", "Here's your week on InkWriters.", "Lessons finished this week: " + week + ". All together: " + done.length + " of " + LESSONS.length + "."];
+    if (h != null) lines.push("Book Health score: " + h + " out of 100.");
+    if (st.best) lines.push("Best streak so far: " + st.best + " day" + (st.best === 1 ? "" : "s") + ".");
+    if (today) lines.push(today);
+    if (await emailMember(u.email, week ? "Your InkWriters week: " + week + " lesson" + (week === 1 ? "" : "s") + " done" : "Your InkWriters week and today's lesson", lines, ["Open InkWriters", app], u.key)) n++;
+  }
+  return n;
+}
 // read the latest prefs just before writing, so a change the member made a moment ago isn't lost
 async function mergePrefs(key, add) {
   const r = await db()(`select prefs from users where key=$1`, [key]); if (!r.length) return;
@@ -552,7 +620,7 @@ async function dueAlerts(force = false, now = new Date()) {
   if (!force && Date.now() - lastDue < 5 * 60 * 1000) return 0;
   lastDue = Date.now();
   const team = { ukey: "", key: TEAMKEY }; let n = 0;
-  const users = await db()(`select key,role,prefs from users where role in ('author','reader')`);
+  const users = await db()(`select key,role,prefs,email,name,data from users where role in ('author','reader','team')`); // the team gets the morning question too, to see what members see
   const launchClub = new Set((await getDocs("member")).filter(m => m.parent === "g3").map(m => m.owner));
   for (const u of users) {
     const p = parseJ(u.prefs); if (!p.tz) continue; // wait until the app has told us their time zone
@@ -578,6 +646,7 @@ async function dueAlerts(force = false, now = new Date()) {
       }
     }
     const wk = isoWeek(dayFrom(L.day));
+    if (u.role === "author" && p.emails !== 0 && p.gs) n += await memberEmails(u, p, L, wk);
     if (L.wd === "Mon" && p.ww !== wk && launchClub.has(u.key)) {
       p.ww = wk; await mergePrefs(u.key, { ww: wk });
       await ensureDaily(L.day, now);
@@ -635,6 +704,7 @@ async function handler(req, res) {
     try { await ensureBlog(); } catch (e) { console.error("blog posts", e.message); }
     try { await ensureDaily(); const ld = url.searchParams.get("ld"); if (ld) await ensureDaily(String(ld).slice(0, 10)); } catch (e) { console.error("daily prompt", e.message); }
     if (req.method === "GET" && url.searchParams.get("tick")) { const n = await dueAlerts(Date.now() - lastDue > 60 * 1000); return send(res, 200, { ok: 1, sent: n }); }
+    if (url.searchParams.get("unsub")) return unsubscribe(req, res, url);
     if (req.method === "GET" && url.searchParams.get("vapid")) return send(res, 200, { key: (await vapid()).pub });
     if (req.method === "GET" && url.searchParams.get("img")) {
       const d = await getDoc("img", String(url.searchParams.get("img")).slice(0, 40));
@@ -647,6 +717,7 @@ async function handler(req, res) {
       if (url.searchParams.get("rev")) { const n = (await db()(`select n from rev where id=1`))[0].n; const un = me ? (await db()(`select count(*)::int as n from notes where ukey=$1 and r=false`, [me.ukey]))[0].n : 0; return send(res, 200, { rev: n, unread: un }); }
       // wait briefly so the work isn't frozen when the response goes out; most requests skip it (5-minute throttle)
       await Promise.race([dueAlerts().catch(e => console.error("alerts", e.message)), new Promise(r => setTimeout(r, 2500))]);
+      if (me && me.role !== "team") { const day = localParts(me.prefs?.tz).day; if (me.prefs?.seen !== day) await mergePrefs(me.ukey, { seen: day }).catch(() => {}); }
       return send(res, 200, await state(me));
     }
     if (req.method !== "POST") return send(res, 405, { error: "Method not allowed" });
@@ -688,3 +759,5 @@ module.exports._resetBlog = () => { blogDone = false; };
 module.exports._resetDaily = () => { madeDays.clear(); lastDue = 0; };
 module.exports.dueAlerts = dueAlerts;
 module.exports._setPushSender = f => { pushSender = f; };
+module.exports._setMailSender = f => { mailSender = f; };
+module.exports.unsubUrl = unsubUrl;
